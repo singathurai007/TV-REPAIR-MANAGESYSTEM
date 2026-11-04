@@ -1,0 +1,14 @@
+node_modules/
+.next/
+dist/
+.env
+.env.local
+.env.*
+!.env.example
+src/generated/
+
+.agents/
+.claude/
+.windsurf/
+*.log
+

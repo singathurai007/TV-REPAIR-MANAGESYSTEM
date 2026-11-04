@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Booking Confirmed | TV Repair Coimbatore</title>
+  <link rel="icon" href="./favicon.ico" type="image/x-icon">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Capriola&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #c41e3a;
+      --secondary: #0066b3;
+      --accent: #d97706;
+      --foreground: #171717;
+      --success: #16a34a;
+      --font-heading: 'Capriola', sans-serif;
+      --font-body: 'Fredoka', sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font-body);
+      background: #f8fafc;
+      color: var(--foreground);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      background: white;
+      border-radius: 20px;
+      box-shadow: 0 15px 35px -5px rgba(0,0,0,0.1);
+      border: 1px solid #e2e8f0;
+      max-width: 620px;
+      width: 100%;
+      padding: 36px 28px;
+      text-align: center;
+      animation: popIn 0.3s ease-out;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .icon {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: #f0fdf4;
+      border: 3px solid var(--success);
+      color: var(--success);
+      font-size: 2.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+    }
+    h1 {
+      font-family: var(--font-heading);
+      font-size: 1.8rem;
+      color: #0f172a;
+      margin-bottom: 8px;
+    }
+    p.subtitle {
+      color: #64748b;
+      font-size: 0.98rem;
+      margin-bottom: 24px;
+    }
+    .ticket {
+      background: #f8fafc;
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 24px;
+      text-align: left;
+    }
+    .ticket-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.92rem;
+    }
+    .ticket-row:last-child {
+      border-bottom: none;
+    }
+    .ticket-label {
+      color: #64748b;
+      font-weight: 500;
+    }
+    .ticket-val {
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: 9999px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+    .btn-primary:hover {
+      background: #a51830;
+      transform: translateY(-1px);
+    }
+    .btn-whatsapp {
+      background: #25d366;
+      color: white;
+    }
+    .btn-whatsapp:hover {
+      background: #20ba5a;
+      transform: translateY(-1px);
+    }
+    .btn-outline {
+      background: transparent;
+      border: 2px solid #cbd5e1;
+      color: #475569;
+    }
+    .btn-outline:hover {
+      background: #f1f5f9;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">✓</div>
+    <h1>Booking Confirmed!</h1>
+    <p class="subtitle">Thank you for registering with TV Repair Coimbatore. A technician has been assigned to your service request.</p>
+
+    <div class="ticket">
+      <div class="ticket-row">
+        <span class="ticket-label">Booking Reference</span>
+        <span class="ticket-val" id="refId" style="color: var(--primary); font-family: monospace;">#TV-CBE-98214</span>
+      </div>
+      <div class="ticket-row">
+        <span class="ticket-label">Technician Status</span>
+        <span class="ticket-val" style="color: var(--success);">Assigned & On Standby</span>
+      </div>
+      <div class="ticket-row">
+        <span class="ticket-label">Service Turnaround</span>
+        <span class="ticket-val">Same Day (60 - 90 mins)</span>
+      </div>
+      <div class="ticket-row">
+        <span class="ticket-label">Helpline Support</span>
+        <span class="ticket-val">8610498763</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <a href="https://wa.me/918610498763?text=Hi%2C%20I%20have%20booked%20TV%20Repair%20service%20in%20Coimbatore.%20Please%20confirm%20technician%20arrival." target="_blank" class="btn btn-whatsapp">
+        💬 Chat on WhatsApp
+      </a>
+      <a href="tel:+918610498763" class="btn btn-primary">
+        📞 Call Technician
+      </a>
+      <a href="index.html" class="btn btn-outline">
+        Home
+      </a>
+    </div>
+  </div>
+
+  <script>
+    // Read query params if available
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref') || ('#TV-CBE-' + Math.floor(10000 + Math.random() * 90000));
+    document.getElementById('refId').textContent = ref;
+  </script>
+</body>
+</html>
