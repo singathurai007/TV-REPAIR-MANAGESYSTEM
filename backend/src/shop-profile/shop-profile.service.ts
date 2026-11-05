@@ -65,6 +65,8 @@ export class ShopProfileService {
       repairServices: profile?.repairServices || [],
       workingHours: profile?.workingHours || {},
       isAlreadyRegistered: !!profile,
+      isApproved: profile?.isApproved ?? false,
+      approvedAt: profile?.approvedAt ?? null,
     };
   }
 
@@ -81,6 +83,33 @@ export class ShopProfileService {
         },
       },
       orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async updateApprovalStatus(shopId: number, isApproved: boolean) {
+    const existing = await this.prisma.shopProfile.findUnique({
+      where: { id: shopId },
+    });
+
+    if (!existing) {
+      throw new NotFoundException(`Shop with ID ${shopId} not found`);
+    }
+
+    return this.prisma.shopProfile.update({
+      where: { id: shopId },
+      data: {
+        isApproved,
+        approvedAt: isApproved ? new Date() : null,
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            isVerified: true,
+          },
+        },
+      },
     });
   }
 
@@ -116,6 +145,7 @@ export class ShopProfileService {
       create: {
         userId,
         ...profileData,
+        isApproved: false,
       },
       update: {
         ...profileData,

@@ -11,8 +11,10 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtService } from '@nestjs/jwt';
+import { ApiTags, ApiBody, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ShopProfileService, ShopProfileDto } from './shop-profile.service.js';
 
+@ApiTags('ShopProfile')
 @Controller('shop-profile')
 export class ShopProfileController {
   constructor(
@@ -46,12 +48,55 @@ export class ShopProfileController {
   }
 
   @Get()
+  @ApiOperation({ summary: 'Get shop profile by authenticated token or email query' })
   async getProfile(@Req() req: Request, @Query('email') email?: string) {
     const userId = await this.resolveUserId(req, email);
     return this.shopProfileService.getProfile(userId);
   }
 
   @Post()
+  @ApiOperation({ summary: 'Save or update shop profile' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        shopName: { type: 'string', example: 'Sri Murugan TV Care' },
+        ownerName: { type: 'string', example: 'Murugan' },
+        shopContactNumber: { type: 'string', example: '9842112233' },
+        contact: { type: 'string', example: '9842112233' },
+        serviceAreas: {
+          type: 'array',
+          items: { type: 'string' },
+          example: ['Gandhipuram', 'RS Puram', 'Peelamedu'],
+        },
+        repairServices: {
+          type: 'array',
+          items: { type: 'string' },
+          example: ['LED TV Repair', 'Smart TV Repair', 'OLED TV Service'],
+        },
+        serviceTypes: {
+          type: 'array',
+          items: { type: 'string' },
+          example: ['Home Visit', 'Shop Service'],
+        },
+        supportedIssues: {
+          type: 'array',
+          items: { type: 'string' },
+          example: ['No display', 'Sound but no picture', 'Power dead'],
+        },
+        workingHours: {
+          type: 'object',
+          example: {
+            Monday: { isOpen: true, open: '09:00', close: '20:00' },
+            Tuesday: { isOpen: true, open: '09:00', close: '20:00' },
+            Sunday: { isOpen: false, open: '09:00', close: '13:00' },
+          },
+        },
+        email: { type: 'string', example: 'shopowner@tvservices.com' },
+      },
+      required: ['shopName', 'ownerName'],
+    },
+  })
   async saveProfile(
     @Req() req: Request,
     @Body() body: ShopProfileDto & { email?: string },
@@ -69,12 +114,58 @@ export class ShopProfileController {
 
   // Admin Endpoints for Access Tick Permission
   @Get('admin/all')
+  @ApiOperation({ summary: 'Admin: Get all shop profiles with approval status' })
   async getAllShops() {
     const shops = await this.shopProfileService.getAllShopsForAdmin();
     return {
       success: true,
       count: shops.length,
       shops,
+    };
+  }
+
+  @Patch('admin/:id/approval')
+  @ApiOperation({ summary: 'Admin: Update shop approval access status' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        isApproved: { type: 'boolean', example: true },
+      },
+      required: ['isApproved'],
+    },
+  })
+  async updateApproval(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: { isApproved?: boolean },
+  ) {
+    const isApproved = typeof body?.isApproved === 'boolean' ? body.isApproved : true;
+    const updated = await this.shopProfileService.updateApprovalStatus(
+      id,
+      isApproved,
+    );
+    return {
+      success: true,
+      message: isApproved
+        ? 'Access permission granted successfully'
+        : 'Access permission revoked successfully',
+      shop: updated,
+    };
+  }
+
+  @Post('admin/:id/give-access')
+  @ApiOperation({ summary: 'Admin: Give instant approval access to shop' })
+  async giveAccess(
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const updated = await this.shopProfileService.updateApprovalStatus(
+      id,
+      true,
+    );
+    return {
+      success: true,
+      message: 'Access permission granted successfully',
+      shop: updated,
     };
   }
 }

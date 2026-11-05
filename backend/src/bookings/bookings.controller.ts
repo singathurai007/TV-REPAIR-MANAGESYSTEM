@@ -8,10 +8,12 @@ import {
   BadRequestException,
   UseGuards,
 } from '@nestjs/common';
+import { ApiTags, ApiBody, ApiOperation } from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard.js';
 import { BookingsService } from './bookings.service.js';
 
+@ApiTags('Bookings')
 @Controller('bookings')
 export class BookingsController {
   constructor(
@@ -19,6 +21,21 @@ export class BookingsController {
   ) {}
 
   @Post()
+  @ApiOperation({ summary: 'Create a new TV repair booking' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string', example: 'Karthik' },
+        phone: { type: 'string', example: '9876543210' },
+        brand: { type: 'string', example: 'Samsung' },
+        area: { type: 'string', example: 'Gandhipuram' },
+        serviceType: { type: 'string', example: 'LED TV Repair' },
+        issue: { type: 'string', example: 'Display not turning on' },
+      },
+      required: ['name', 'phone', 'brand', 'area', 'serviceType'],
+    },
+  })
   async createBooking(@Body() body: any) {
     const {
       name,
