@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
 
@@ -47,6 +47,41 @@ const INITIAL_USERS = [
 
 export default function AdminUserManagement() {
   const [users, setUsers] = useState(INITIAL_USERS);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Fetch real users, mechanics and leads directly from PostgreSQL backend
+  useEffect(() => {
+    async function loadRealDatabaseUsers() {
+      try {
+        setIsLoading(true);
+        const token =
+          typeof window !== 'undefined'
+            ? localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token')
+            : null;
+
+        const response = await fetch('http://localhost:3000/shop-profile/admin/overview', {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          if (data?.users && Array.isArray(data.users) && data.users.length > 0) {
+            setUsers(data.users);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching real admin data from backend:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadRealDatabaseUsers();
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
@@ -608,7 +643,7 @@ export default function AdminUserManagement() {
 
               {searchQuery && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-medium">
-                  Search: "{searchQuery}"
+                  Search: &quot;{searchQuery}&quot;
                   <button onClick={() => setSearchQuery('')} className="hover:text-rose-600">×</button>
                 </span>
               )}

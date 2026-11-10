@@ -51,8 +51,8 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        email: { type: 'string', example: 'admin@tvrepair.com' },
-        password: { type: 'string', example: 'Admin@12345' },
+        email: { type: 'string', example: 'cmsingathurai@gmail.com' },
+        password: { type: 'string', example: 'Admin@123' },
       },
       required: ['email', 'password'],
     },

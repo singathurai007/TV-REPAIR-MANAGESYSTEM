@@ -183,7 +183,7 @@ function TrendChart({ bookings, signups }) {
 /* ------------------------------------------------------------------ */
 /* Page                                                               */
 /* ------------------------------------------------------------------ */
-export default function page() {
+export default function AdminDashboardPage() {
   const [range, setRange] = useState('30d');
   const [filter, setFilter] = useState('all');
   const days = RANGES.find((r) => r.key === range).days;

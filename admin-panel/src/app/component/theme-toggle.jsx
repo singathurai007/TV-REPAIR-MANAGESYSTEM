@@ -15,8 +15,10 @@ export default function ThemeSwitcher() {
     try { saved = localStorage.getItem('theme'); } catch {}
     const isDark = saved ? saved === 'dark' : document.documentElement.classList.contains('dark');
     document.documentElement.classList.toggle('dark', isDark);
-    setDark(isDark);
-    setReady(true);
+    requestAnimationFrame(() => {
+      setDark(isDark);
+      setReady(true);
+    });
   }, []);
 
   const toggle = () => {

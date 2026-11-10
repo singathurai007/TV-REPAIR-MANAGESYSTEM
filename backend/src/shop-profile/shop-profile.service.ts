@@ -77,6 +77,7 @@ export class ShopProfileService {
           select: {
             id: true,
             email: true,
+            role: true,
             isVerified: true,
             createdAt: true,
           },
@@ -84,6 +85,59 @@ export class ShopProfileService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  async getAdminOverview() {
+    const [users, shops, bookings] = await Promise.all([
+      this.prisma.user.findMany({
+        include: {
+          shopProfile: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.shopProfile.findMany({
+        include: {
+          user: {
+            select: { id: true, email: true, isVerified: true, role: true, createdAt: true },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.booking.findMany({
+        orderBy: { createdAt: 'desc' },
+      }),
+    ]);
+
+    const formattedUsers = users.map((u) => {
+      const isMechanic = !!u.shopProfile;
+      const isAdmin = u.role === 'ADMIN';
+      const role = isAdmin ? 'Admin' : (isMechanic ? 'Mechanic' : 'Lead');
+      return {
+        id: `USR-${1000 + u.id}`,
+        dbId: u.id,
+        name: u.shopProfile?.ownerName || u.email.split('@')[0],
+        email: u.email,
+        phone: u.shopProfile?.shopContactNumber || '—',
+        role,
+        shopName: u.shopProfile?.shopName || (isAdmin ? 'TV Repair Admin' : '—'),
+        accountStatus: u.isVerified ? 'Active' : 'Pending',
+        verification: u.shopProfile?.isApproved ? 'Approved' : (isMechanic ? 'Pending' : 'Approved'),
+        joinedDate: u.createdAt.toISOString().slice(0, 10),
+      };
+    });
+
+    return {
+      success: true,
+      summary: {
+        totalUsers: users.length,
+        mechanics: shops.length,
+        customers: bookings.length,
+        pendingApprovals: shops.filter((s) => !s.isApproved).length,
+      },
+      users: formattedUsers,
+      shops,
+      bookings,
+    };
   }
 
   async updateApprovalStatus(shopId: number, isApproved: boolean) {

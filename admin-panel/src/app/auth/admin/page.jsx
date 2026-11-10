@@ -42,19 +42,49 @@ export default function AdminLogin() {
     return v;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const v = validate();
     if (Object.keys(v).length) { setErrors(v); return; }
 
     setIsSubmitting(true);
     setErrors({});
-    // TODO: replace with the real admin-auth API call
-    setTimeout(() => {
+
+    try {
+      // 1. உண்மையான Backend Login API-ஐ அழைத்தல்
+      const response = await fetch('http://localhost:3000/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: form.email,
+          password: form.password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Invalid admin credentials');
+      }
+
+      // Check if user has ADMIN role
+      if (data?.user?.role && data.user.role !== 'ADMIN') {
+        throw new Error('Access denied: You do not have administrator privileges');
+      }
+
+      // 2. அட்மினின் அதிகாரப்பூர்வ Token-ஐ பாதுகாப்பாக சேமித்தல்
+      if (data.accessToken) {
+        localStorage.setItem('admin_token', data.accessToken);
+        sessionStorage.setItem('admin_token', data.accessToken);
+      }
+
       setIsSubmitting(false);
       setIsSuccess(true);
-      setTimeout(() => router.push('/admin-access'), 1200); // change to your console route
-    }, 1200);
+      setTimeout(() => router.push('/admin-access'), 1000);
+    } catch (err) {
+      setIsSubmitting(false);
+      setErrors({ email: err.message || 'Login failed. Please check credentials.' });
+    }
   };
 
   return (

@@ -113,6 +113,12 @@ export class ShopProfileController {
   }
 
   // Admin Endpoints for Access Tick Permission
+  @Get('admin/overview')
+  @ApiOperation({ summary: 'Admin: Get complete users, shop profiles and bookings overview' })
+  async getAdminOverview() {
+    return this.shopProfileService.getAdminOverview();
+  }
+
   @Get('admin/all')
   @ApiOperation({ summary: 'Admin: Get all shop profiles with approval status' })
   async getAllShops() {
