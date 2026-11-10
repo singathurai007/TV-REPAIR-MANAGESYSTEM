@@ -205,7 +205,7 @@ export default function AdminDashboardPage() {
           {/* ---------- header ---------- */}
           <header className="um-card um-header">
             <div>
-              <h1 className="dash-title">Dashboard</h1>
+              <h1 className="dash-title">Admin <span className='auth-highlight-text'>Dashboard</span> </h1>
               <p className="dash-subtitle">Platform overview: customers, mechanics, bookings and activity.</p>
             </div>
             

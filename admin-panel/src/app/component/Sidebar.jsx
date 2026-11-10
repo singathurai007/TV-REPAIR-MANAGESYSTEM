@@ -20,11 +20,11 @@ const NAV = [
     { key: "users", label: "Users", href: "/admin-access",
       icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></> },
     {
-        key: "leds", label: "Leads", href: "",
+        key: "leds", label: "Leads", href: "/customer-leads",
       icon: <><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></>},
-    { key: "accounts", label: "Accounts", href: "/admin/accounts",
+    { key: "accounts", label: "Accounts", href: "",
       icon: <><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></> },
-    { key: "statistics", label: "Statistics", href: "/admin/statistics",
+    { key: "statistics", label: "Statistics", href: "",
       icon: <><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></> },
 ];
 
@@ -93,7 +93,7 @@ export default function Sidebar({ active = "dashboard" }) {
 
                     {/* Footer actions */}
                     <div className="sb-footer">
-                        <Link href="/admin/settings" className="sb-item sb-slide" style={{ '--i': 4 }} title="Settings">
+                        <Link href="" className="sb-item sb-slide" style={{ '--i': 4 }} title="Settings">
                             <Icon><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></Icon>
                             <span className="sb-label">Settings</span>
                         </Link>
