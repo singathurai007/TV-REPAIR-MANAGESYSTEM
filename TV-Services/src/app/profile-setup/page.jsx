@@ -402,6 +402,8 @@ export default function ProfileSetupPage() {
 
     return (
         <main className="min-h-[100dvh] w-full bg-[color:var(--bg-page)] px-5 py-4 text-[color:var(--text-primary)] [font-family:var(--font-main)] [transition:background_var(--transition),color_var(--transition)] max-[1024px]:px-[14px] max-[1024px]:py-3 max-[520px]:h-auto max-[520px]:overflow-visible max-[520px]:p-3 max-[520px]:p-[10px]">
+            
+            
             <div className="pointer-events-none" aria-hidden="true" />
 
             <div className="relative z-[1] mx-auto flex h-[calc(100dvh-32px)] min-h-0 w-full max-w-[1080px] flex-col max-[640px]:h-[calc(100dvh-24px)] max-[768px]:h-auto max-[760px]:min-h-0 max-[520px]:overflow-visible">
