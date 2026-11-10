@@ -385,10 +385,21 @@ export default function ProfileSetupPage() {
     }
 
     return (
-        <main className="min-h-[100dvh] w-full bg-[color:var(--bg-page)] px-5 py-4 text-[color:var(--text-primary)] [font-family:var(--font-main)] [transition:background_var(--transition),color_var(--transition)] max-[1024px]:px-[14px] max-[1024px]:py-3 max-[520px]:h-auto max-[520px]:overflow-visible max-[520px]:p-3 max-[520px]:p-[10px]">
-            <div className="pointer-events-none" aria-hidden="true" />
+        <div className="auth-page profile-setup-page">
 
-            <div className="relative z-[1] mx-auto flex h-[calc(100dvh-32px)] min-h-0 w-full max-w-[1080px] flex-col max-[640px]:h-[calc(100dvh-24px)] max-[768px]:h-auto max-[760px]:min-h-0 align-center max-[520px]:overflow-visible"> */}
+            <div
+                className="auth-orb -left-[5%] -top-[10%] h-[580px] w-[580px] bg-[radial-gradient(circle,rgba(220,38,38,0.12)_0%,rgba(99,102,241,0.08)_50%,transparent_70%)] animate-[auth-float-orb_14s_ease-in-out_infinite_alternate]"
+                aria-hidden="true"
+            />
+
+            <div
+                className="auth-orb -bottom-[10%] -right-[5%] h-[580px] w-[580px] bg-[radial-gradient(circle,rgba(99,102,241,0.12)_0%,rgba(220,38,38,0.08)_50%,transparent_70%)] animate-[auth-float-orb_16s_ease-in-out_infinite_alternate-reverse]"
+                aria-hidden="true"
+            />
+
+            <div className="auth-grid" aria-hidden="true" />
+
+            {/* <div className="relative z-[1] mx-auto flex h-[calc(100dvh-32px)] min-h-0 w-full max-w-[1080px] flex-col max-[640px]:h-[calc(100dvh-24px)] max-[768px]:h-auto max-[760px]:min-h-0 max-[520px]:overflow-visible"> */}
                 {/* ── Page header ── */}
                 {/* <header className="relative w-full shrink-0 pb-[14px] pt-1 text-center max-[768px]:pt-[6px]">
                     <h1 className="m-0 [font-family:var(--font-main)] text-[clamp(22px,2.2vw,30px)] font-extrabold leading-[1.25] tracking-[-0.5px] text-[color:var(--text-primary)] max-[768px]:text-[22px] max-[480px]:text-[20px] max-[360px]:text-[18px]">
@@ -402,9 +413,11 @@ export default function ProfileSetupPage() {
                     </div>
                 </header> */}
 
+
                 {/* ── Two equal panels ── */}
-                <div className="auth-card min-h-[660px] max-w-[1040px] grid-cols-[1.05fr_1.15fr] animate-[auth-fade-in_0.4s_ease-out] max-[700px]:min-h-0 max-[700px]:max-w-[520px] max-[700px]:grid-cols-1 max-[520px]:rounded-[20px] overflow-hidden">
+                <div className="auth-card min-h-[660px] max-w-[1040px] grid-cols-[1.05fr_1.15fr] animate-[auth-fade-in_0.4s_ease-out] max-[700px]:min-h-0 max-[700px]:max-w-[520px] max-[700px]:grid-cols-1 max-[520px]:rounded-[20px]">
                     <div className="auth-toggle-slot"><ThemeSwitcher /></div>
+
                     {/* ── LEFT panel (unchanged) ── */}
                     <aside className="auth-brand-side max-[700px]:hidden">
                         <div className="auth-brand-glow" aria-hidden="true" />
@@ -745,7 +758,7 @@ export default function ProfileSetupPage() {
                                     type="submit"
                                     className="auth-submit-btn wz-btn-animated w-auto rounded-xl px-7 max-[480px]:w-full"
                                 >
-                                    <span>{step === steps.length ? <Link href='/admin-aces'>Save shop profile</Link> : "Continue"}</span>
+                                    <span>{step === steps.length ? "Save shop profile" : "Continue"}</span>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                         <line x1="5" y1="12" x2="19" y2="12" />
                                         <polyline points="12 5 19 12 12 19" />
@@ -757,6 +770,5 @@ export default function ProfileSetupPage() {
 
                 </div>
             </div>
-
-            );
+    );
 }
