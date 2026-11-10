@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { saveShopProfile } from "../../lib/api";
 import Image from "next/image";
 import ThemeSwitcher from "../../component/theme-toggle";
 import Link from "next/link";
@@ -242,7 +240,6 @@ function ChipGroup({ items, selected, onToggle, name }) {
 }
 
 export default function ProfileSetupPage() {
-    const router = useRouter();
     const [step, setStep] = useState(1);
     const [dir, setDir] = useState("next"); // slide direction of the step animation
 
@@ -256,7 +253,6 @@ export default function ProfileSetupPage() {
 
     const [errors, setErrors] = useState({});
     const [success, setSuccess] = useState(false);
-    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const currentStep = steps[step - 1];
 
@@ -354,7 +350,7 @@ export default function ProfileSetupPage() {
         }
     }
 
-    async function handleSubmit(event) {
+    function handleSubmit(event) {
         event.preventDefault();
         setSuccess(false);
 
@@ -371,11 +367,9 @@ export default function ProfileSetupPage() {
         const profile = {
             shopName: shopName.trim(),
             ownerName: ownerName.trim(),
-            contact: contact.trim(),
-            shopContactNumber: contact.trim(),
+            contact,
             serviceAreas: selectedAreas,
             serviceTypes: selectedServices,
-            repairServices: selectedServices,
             workingHours: Object.fromEntries(
                 days.map((day) => [
                     day,
@@ -386,27 +380,26 @@ export default function ProfileSetupPage() {
             ),
         };
 
-        setIsSubmitting(true);
-        try {
-            await saveShopProfile(profile);
-            setSuccess(true);
-            setTimeout(() => {
-                router.push('/admin-aces');
-            }, 800);
-        } catch (err) {
-            setErrors({ form: err.message || "Failed to save profile. Please check your backend connection." });
-        } finally {
-            setIsSubmitting(false);
-        }
+        console.log("Shop profile data:", profile);
+        setSuccess(true);
     }
 
     return (
-        <main className="min-h-[100dvh] w-full bg-[color:var(--bg-page)] px-5 py-4 text-[color:var(--text-primary)] [font-family:var(--font-main)] [transition:background_var(--transition),color_var(--transition)] max-[1024px]:px-[14px] max-[1024px]:py-3 max-[520px]:h-auto max-[520px]:overflow-visible max-[520px]:p-3 max-[520px]:p-[10px]">
-            
-            
-            <div className="pointer-events-none" aria-hidden="true" />
+        <div className="auth-page profile-setup-page">
 
-            <div className="relative z-[1] mx-auto flex h-[calc(100dvh-32px)] min-h-0 w-full max-w-[1080px] flex-col max-[640px]:h-[calc(100dvh-24px)] max-[768px]:h-auto max-[760px]:min-h-0 max-[520px]:overflow-visible">
+            <div
+                className="auth-orb -left-[5%] -top-[10%] h-[580px] w-[580px] bg-[radial-gradient(circle,rgba(220,38,38,0.12)_0%,rgba(99,102,241,0.08)_50%,transparent_70%)] animate-[auth-float-orb_14s_ease-in-out_infinite_alternate]"
+                aria-hidden="true"
+            />
+
+            <div
+                className="auth-orb -bottom-[10%] -right-[5%] h-[580px] w-[580px] bg-[radial-gradient(circle,rgba(99,102,241,0.12)_0%,rgba(220,38,38,0.08)_50%,transparent_70%)] animate-[auth-float-orb_16s_ease-in-out_infinite_alternate-reverse]"
+                aria-hidden="true"
+            />
+
+            <div className="auth-grid" aria-hidden="true" />
+
+            {/* <div className="relative z-[1] mx-auto flex h-[calc(100dvh-32px)] min-h-0 w-full max-w-[1080px] flex-col max-[640px]:h-[calc(100dvh-24px)] max-[768px]:h-auto max-[760px]:min-h-0 max-[520px]:overflow-visible"> */}
                 {/* ── Page header ── */}
                 {/* <header className="relative w-full shrink-0 pb-[14px] pt-1 text-center max-[768px]:pt-[6px]">
                     <h1 className="m-0 [font-family:var(--font-main)] text-[clamp(22px,2.2vw,30px)] font-extrabold leading-[1.25] tracking-[-0.5px] text-[color:var(--text-primary)] max-[768px]:text-[22px] max-[480px]:text-[20px] max-[360px]:text-[18px]">
@@ -419,6 +412,7 @@ export default function ProfileSetupPage() {
                         <ThemeSwitcher />
                     </div>
                 </header> */}
+
 
                 {/* ── Two equal panels ── */}
                 <div className="auth-card min-h-[660px] max-w-[1040px] grid-cols-[1.05fr_1.15fr] animate-[auth-fade-in_0.4s_ease-out] max-[700px]:min-h-0 max-[700px]:max-w-[520px] max-[700px]:grid-cols-1 max-[520px]:rounded-[20px]">
@@ -722,15 +716,6 @@ export default function ProfileSetupPage() {
 
                         {/* ── Footer: success message + Back / Continue buttons ── */}
                         <div className="mt-5">
-                            {errors.form && (
-                                <div
-                                    className="mb-4 flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300 animate-[auth-fade-in_0.3s_ease]"
-                                    role="alert"
-                                >
-                                    <span>{errors.form}</span>
-                                </div>
-                            )}
-
                             {success && (
                                 <div
                                     className="mb-4 flex items-start gap-3 rounded-xl border border-[#a7f3d0] bg-[#ecfdf5] px-4 py-[0.85rem] text-[0.875rem] font-medium text-[#065f46] animate-[auth-fade-in_0.3s_ease]"
@@ -741,7 +726,8 @@ export default function ProfileSetupPage() {
                                         <polyline points="22 4 12 14.01 9 11.01" />
                                     </svg>
                                     <span>
-                                        Shop profile saved successfully! Redirecting...
+                                        Validation successful. Your shop information is ready. Connect the save
+                                        action to your API to store it permanently.
                                     </span>
                                 </div>
                             )}
@@ -770,10 +756,9 @@ export default function ProfileSetupPage() {
 
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting}
-                                    className="auth-submit-btn wz-btn-animated w-auto rounded-xl px-7 max-[480px]:w-full disabled:opacity-60"
+                                    className="auth-submit-btn wz-btn-animated w-auto rounded-xl px-7 max-[480px]:w-full"
                                 >
-                                    <span>{step === steps.length ? (isSubmitting ? "Saving..." : "Save shop profile") : "Continue"}</span>
+                                    <span>{step === steps.length ? "Save shop profile" : "Continue"}</span>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                         <line x1="5" y1="12" x2="19" y2="12" />
                                         <polyline points="12 5 19 12 12 19" />
@@ -785,6 +770,5 @@ export default function ProfileSetupPage() {
 
                 </div>
             </div>
-        </main>
     );
 }

@@ -17,8 +17,15 @@ export class PrismaService
     extends PrismaClient
     implements OnModuleInit, OnModuleDestroy {
     constructor() {
+        const connectionString = process.env.DATABASE_URL;
+        if (!connectionString) {
+            console.warn(
+                '⚠️  [PrismaService] DATABASE_URL is not defined in environment variables or backend/.env! Database queries will fail.',
+            );
+        }
+
         const pool = new Pool({
-            connectionString: process.env.DATABASE_URL,
+            connectionString,
         });
 
         const adapter = new PrismaPg(pool);
@@ -27,6 +34,11 @@ export class PrismaService
     }
 
     async onModuleInit() {
+        if (!process.env.DATABASE_URL) {
+            console.error(
+                '❌ [PrismaService] Failed to initialize: DATABASE_URL is missing in backend/.env',
+            );
+        }
         await this.$connect();
     }
 
