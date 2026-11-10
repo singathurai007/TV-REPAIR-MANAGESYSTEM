@@ -230,11 +230,10 @@ export default function AdminLogin() {
                 />
                 <span className="select-none text-[0.8125rem] text-[var(--text-secondary)]">Remember this session (30d)</span>
               </label>
-              <Link href="/auth/forgot-password" className="auth-link !ml-0 !text-[0.8125rem]">
+              <Link href="" className="auth-link !ml-0 !text-[0.8125rem]">
                 Reset credentials?
               </Link>
             </div>
-
             <button
               type="submit"
               className="auth-submit-btn mb-2 mt-[0.95rem] rounded-[13px] bg-[linear-gradient(135deg,#fb0d0d_0%,#ff0a0a_100%)]"
