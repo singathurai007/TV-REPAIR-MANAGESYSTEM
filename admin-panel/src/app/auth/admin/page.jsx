@@ -173,7 +173,7 @@ export default function AdminLogin() {
               Enter your verified administrator credentials to access the management dashboard.
             </p>
           </div>
-
+          
           <form className="flex flex-col gap-[1.15rem]" onSubmit={handleSubmit} noValidate>
             {/* Email */}
             <div className="auth-input-group">
