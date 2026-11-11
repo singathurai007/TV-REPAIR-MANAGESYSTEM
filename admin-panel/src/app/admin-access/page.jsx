@@ -25,7 +25,7 @@ const INITIAL_USERS = [
     email: 'sarah.j@gmail.com',
     password: 'securePass@88',
     phone: '+1 (555) 345-6789',
-    role: 'Lead',
+    role: 'Mechanic',
     shopName: '—',
     accountStatus: 'Active',
     verification: 'Approved',
@@ -104,7 +104,7 @@ export default function AdminUserManagement() {
     email: '',
     password: '',
     phone: '',
-    role: 'Lead',
+    role: 'Mechanic',
     shopName: '',
     accountStatus: 'Active',
     verification: 'Pending',
@@ -175,28 +175,6 @@ export default function AdminUserManagement() {
     setVerificationFilter('All');
     setCurrentPage(1);
   };
-
-  // Select all on current page
-  const handleSelectAllOnPage = (e) => {
-    if (e.target.checked) {
-      const pageIds = paginatedUsers.map((u) => u.id);
-      setSelectedUserIds((prev) => Array.from(new Set([...prev, ...pageIds])));
-    } else {
-      const pageIds = new Set(paginatedUsers.map((u) => u.id));
-      setSelectedUserIds((prev) => prev.filter((id) => !pageIds.has(id)));
-    }
-  };
-
-  const handleSelectUser = (id) => {
-    setSelectedUserIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const isAllCurrentPageSelected =
-    paginatedUsers.length > 0 &&
-    paginatedUsers.every((u) => selectedUserIds.includes(u.id));
-
   // Edit User Handlers
   const handleOpenEditModal = (user) => {
     setCurrentUser(user);
@@ -228,7 +206,7 @@ export default function AdminUserManagement() {
             ...u,
             ...formData,
             shopName:
-              formData.role === 'Lead'
+              formData.role === 'Mechanic'
                 ? '—'
                 : formData.shopName.trim() || '—',
           }
@@ -262,7 +240,7 @@ export default function AdminUserManagement() {
       email: '',
       password: 'password123#',
       phone: '',
-      role: 'Lead',
+      role: 'Mechanic',
       shopName: '',
       accountStatus: 'Active',
       verification: 'Approved',
@@ -280,7 +258,7 @@ export default function AdminUserManagement() {
     const newUser = {
       ...formData,
       shopName:
-        formData.role === 'Lead'
+        formData.role === 'Mechanic'
           ? '—'
           : formData.shopName.trim() || '—',
       joinedDate: new Date().toISOString().split('T')[0],
@@ -548,7 +526,6 @@ export default function AdminUserManagement() {
                 className="um-input um-input-sm cursor-pointer"
               >
                 <option value="All">All Roles</option>
-                <option value="Lead">Lead</option>
                 <option value="Mechanic">Mechanic</option>
                 <option value="Admin">Admin</option>
               </select>
@@ -724,14 +701,6 @@ export default function AdminUserManagement() {
             <table className="w-full text-left border-collapse min-w-[1150px]">
               <thead>
                 <tr className="bg-slate-50/80 dark:bg-[#1c2333] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-                  <th className="py-3.5 pl-5 pr-2 w-10">
-                    <input
-                      type="checkbox"
-                      checked={isAllCurrentPageSelected}
-                      onChange={handleSelectAllOnPage}
-                      className="um-check"
-                    />
-                  </th>
                   <th className="py-3.5 px-4">User</th>
                   <th className="py-3.5 px-4">Email</th>
                   {/* <th className="py-3.5 px-4">Leads</th> */}
@@ -756,14 +725,7 @@ export default function AdminUserManagement() {
                           }`}
                       >
                         {/* Checkbox */}
-                        <td className="py-3.5 pl-5 pr-2">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => handleSelectUser(user.id)}
-                            className="um-check"
-                          />
-                        </td>
+                        
 
                         {/* User (Avatar + Name + ID) */}
                         <td className="py-3.5 px-4">
@@ -852,12 +814,6 @@ export default function AdminUserManagement() {
                             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
                               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                               Mechanic
-                            </span>
-                          )}
-                          {user.role === 'Lead' && (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                              Lead
                             </span>
                           )}
                         </td>
