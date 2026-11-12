@@ -1,5 +1,6 @@
 'use client';
 
+<<<<<<< admin-ui
 import React, { useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import ThemeSwitcher from '@/component/theme-toggle';
@@ -128,6 +129,14 @@ export default function AdminLeadsPage() {
         }
     };
 
+    const resolve = () => setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
+=======
+import React, { useMemo, useState } from 'react';
+=======
+import React, { useMemo, useState, useEffect } from 'react';
+>>>>>>> main
+    import ThemeSwitcher from '@/component/theme-toggle';
+    import Sidebar from '@/app/component/Sidebar';
     const resolve = () => setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
 
     return (
@@ -350,12 +359,13 @@ export default function AdminLeadsPage() {
     ].map(([fullName, mobile, brand, area, service, issue], i) => ({ id: i + 1, fullName, mobile, brand, area, service, issue }));
 
     const PAGE_SIZE = 8;
-    const uniq = (key) => [...new Set(LEADS.map((l) => l[key]))].sort();
-    const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+    const initials = (n) => (n || '').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
     const AVATAR_TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
 
     export default function AdminLeadsPage() {
+        const [leads, setLeads] = useState([]);
+        const [isLoading, setIsLoading] = useState(true);
         const [query, setQuery] = useState('');
         const [brand, setBrand] = useState('');
         const [area, setArea] = useState('');
@@ -363,12 +373,41 @@ export default function AdminLeadsPage() {
         const [page, setPage] = useState(1);
         const [selected, setSelected] = useState(null);
 
+        useEffect(() => {
+            async function fetchLeads() {
+                try {
+                    setIsLoading(true);
+                    const res = await fetch('http://localhost:3000/bookings');
+                    if (res.ok) {
+                        const data = await res.json();
+                        const formatted = (data || []).map((b, index) => ({
+                            id: b.id ?? (index + 1),
+                            fullName: b.name || 'Anonymous Customer',
+                            mobile: b.phone || '—',
+                            brand: b.brand || 'Other',
+                            area: b.area || 'Coimbatore',
+                            service: b.serviceType || 'TV Repair',
+                            issue: b.issue || '',
+                        }));
+                        setLeads(formatted);
+                    }
+                } catch (err) {
+                    console.error('Failed to load leads from backend:', err);
+                } finally {
+                    setIsLoading(false);
+                }
+            }
+            fetchLeads();
+        }, []);
+
+        const uniq = (key) => [...new Set(leads.map((l) => l[key]).filter(Boolean))].sort();
+
         const filtered = useMemo(() => {
             const q = query.trim().toLowerCase();
-            return LEADS.filter((l) =>
+            return leads.filter((l) =>
                 (!brand || l.brand === brand) && (!area || l.area === area) && (!service || l.service === service) &&
-                (!q || l.fullName.toLowerCase().includes(q) || l.mobile.includes(q) || l.issue.toLowerCase().includes(q)));
-        }, [query, brand, area, service]);
+                (!q || l.fullName.toLowerCase().includes(q) || l.mobile.includes(q) || (l.issue && l.issue.toLowerCase().includes(q))));
+        }, [leads, query, brand, area, service]);
 
         const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
         const current = Math.min(page, pages);
@@ -409,7 +448,7 @@ export default function AdminLeadsPage() {
                         {/* Stats */}
                         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                             {[
-                                ['Total customers', LEADS.length, 'All submitted leads'],
+                                ['Total customers', leads.length, 'All submitted leads'],
                                 ['Areas covered', uniq('area').length, 'In Coimbatore'],
                                 ['TV brands', uniq('brand').length, 'Reported by customers'],
                                 ['Service types', uniq('service').length, 'Requested'],
@@ -476,7 +515,7 @@ export default function AdminLeadsPage() {
                                             </tr>
                                         ))}
                                         {rows.length === 0 && (
-                                            <tr><td colSpan={7} className="px-4 py-14 text-center text-sm text-[color:var(--text-muted)]">No leads match your filters.</td></tr>
+                                            <tr><td colSpan={7} className="px-4 py-14 text-center text-sm text-[color:var(--text-muted)]">{isLoading ? 'Loading customer leads from database...' : 'No leads match your filters.'}</td></tr>
                                         )}
                                     </tbody>
                                 </table>
