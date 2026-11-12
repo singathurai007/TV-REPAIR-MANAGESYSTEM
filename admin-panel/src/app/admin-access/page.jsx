@@ -593,9 +593,7 @@ export default function AdminUserManagement() {
           {/* Active Filter Pills Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-slate-500 dark:text-slate-400">
-                Found <strong className="text-slate-900 dark:text-white font-semibold">{totalUsers}</strong> {totalUsers === 1 ? 'user' : 'users'}
-              </span>
+              
 
               {roleFilter !== 'All' && (
                 <span className="um-pill">
@@ -624,29 +622,6 @@ export default function AdminUserManagement() {
                   <button onClick={() => setSearchQuery('')} className="hover:text-rose-600">×</button>
                 </span>
               )}
-            </div>
-
-            {/* Per-Page Selector (10 / 25 / 50) */}
-            <div className="flex items-center gap-2">
-              <span className="text-slate-500 dark:text-slate-400 text-xs">Show per page:</span>
-              <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-[#1c2333] p-0.5">
-                {[10, 25, 50].map((size) => (
-                  <button
-                    key={size}
-                    type="button"
-                    onClick={() => {
-                      setPageSize(size);
-                      setCurrentPage(1);
-                    }}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer ${pageSize === size
-                      ? 'bg-[var(--bg-card)] text-indigo-600 dark:text-indigo-400 shadow-2xs'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                      }`}
-                  >
-                    {size}
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
         </div>
@@ -955,59 +930,36 @@ export default function AdminUserManagement() {
               of <strong className="text-slate-900 dark:text-slate-100 font-semibold">{totalUsers}</strong> users
             </div>
 
-            {/* Pagination Controls */}
-            <div className="flex items-center gap-1.5">
+            {/* Pagination Controls: left / right arrows */}
+            <nav className="flex items-center gap-2" aria-label="Users pagination">
               <button
                 type="button"
-                onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
+                onClick={() => setCurrentPage(Math.max(safeCurrentPage - 1, 1))}
                 disabled={safeCurrentPage === 1}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1c2333] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-[#1c2333] cursor-pointer font-medium transition-all"
+                aria-label="Previous page"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] text-[color:var(--text-secondary)] transition-colors hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[color:var(--border)] disabled:hover:text-[color:var(--text-secondary)]"
               >
-                Previous
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
               </button>
 
-              {/* Page Number Pills */}
-              <div className="flex items-center gap-1">
-                {Array.from({ length: totalPages }, (_, i) => i + 1)
-                  .filter((page) => {
-                    // Show first, last, and pages close to safeCurrentPage
-                    return (
-                      page === 1 ||
-                      page === totalPages ||
-                      Math.abs(page - safeCurrentPage) <= 1
-                    );
-                  })
-                  .map((page, index, array) => {
-                    const prev = array[index - 1];
-                    const showEllipsis = prev && page - prev > 1;
-
-                    return (
-                      <React.Fragment key={page}>
-                        {showEllipsis && <span className="px-1 text-slate-400 dark:text-slate-500">...</span>}
-                        <button
-                          type="button"
-                          onClick={() => setCurrentPage(page)}
-                          className={`w-8 h-8 rounded-lg text-xs font-semibold transition-all cursor-pointer ${safeCurrentPage === page
-                            ? 'bg-indigo-600 text-white shadow-2xs'
-                            : 'bg-white dark:bg-[#1c2333] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
-                            }`}
-                        >
-                          {page}
-                        </button>
-                      </React.Fragment>
-                    );
-                  })}
-              </div>
+              <span className="min-w-[3.25rem] text-center text-xs font-semibold text-[color:var(--text-primary)]">
+                {safeCurrentPage} / {totalPages}
+              </span>
 
               <button
                 type="button"
-                onClick={() => setCurrentPage((p) => Math.min(p + 1, totalPages))}
+                onClick={() => setCurrentPage(Math.min(safeCurrentPage + 1, totalPages))}
                 disabled={safeCurrentPage >= totalPages}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#1c2333] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-white dark:disabled:hover:bg-[#1c2333] cursor-pointer font-medium transition-all"
+                aria-label="Next page"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] text-[color:var(--text-secondary)] transition-colors hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[color:var(--border)] disabled:hover:text-[color:var(--text-secondary)]"
               >
-                Next
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
               </button>
-            </div>
+            </nav>
           </div>
         </div>
       </div>

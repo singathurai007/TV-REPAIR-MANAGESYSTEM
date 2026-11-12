@@ -1,10 +1,9 @@
 'use client';
 
-<<<<<<< HEAD
 import React, { useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
 import ThemeSwitcher from '@/component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
-import Image from 'next/image';
 // Customer leads: pick a lead on the left, see the ONE shop that received it on the right.
 // Everything below is DEMO data: replace SHOPS and INITIAL_LEADS with your API response
 // (each lead points to its shop with `shopId`).
@@ -13,17 +12,17 @@ import Image from 'next/image';
 const SHOPS = {
   s1: {
     name: 'Arun TV Service', owner: 'Arun Prasad', phone: '9876543210', location: 'Gandhipuram, Coimbatore',
-    verified: true, rating: 4.6, reviews: 320, dist: [68, 18, 8, 3, 3], image: '/tv-repair.jpeg',
+    verified: true, rating: 4.6, reviews: 320, dist: [68, 18, 8, 3, 3], image: '/smart-tv.jpg',
     services: ['LED TV Repair', 'LCD TV Repair', 'Smart TV Repair', 'Display Replacement'],
   },
   s2: {
     name: 'Sri Murugan Electronics', owner: 'Murugan K', phone: '9845012345', location: 'RS Puram, Coimbatore',
-    verified: true, rating: 4.3, reviews: 184, dist: [55, 26, 11, 5, 3], image: '/tv-repair.jpeg',
+    verified: true, rating: 4.3, reviews: 184, dist: [55, 26, 11, 5, 3], image: '/smart-tv.jpg',
     services: ['OLED TV Repair', 'Sound Issues', 'Power Issues', 'Wall Mounting'],
   },
   s3: {
     name: 'Vision Display Care', owner: 'Karthik Raja', phone: '9786123456', location: 'Peelamedu, Coimbatore',
-    verified: false, rating: 4.1, reviews: 96, dist: [48, 28, 14, 6, 4], image: '/tv-repair.jpeg',
+    verified: false, rating: 4.1, reviews: 96, dist: [48, 28, 14, 6, 4], image: '/smart-tv.jpg',
     services: ['Motherboard Repair', 'Installation & Setup', 'LED TV Repair'],
   },
 };
@@ -47,6 +46,7 @@ const STATUS_STYLE = {
   Resolved: 'bg-[rgba(16,185,129,0.14)] text-[#059669] dark:text-[#34d399]',
   Pending: 'bg-[color:var(--bg-surface-2)] text-[color:var(--text-secondary)]',
 };
+const PAGE_SIZE = 5; // leads per page (left / right arrows)
 const STATUSES = ['New', 'Viewed', 'Booked', 'Pending', 'Resolved'];
 const TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
 const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
@@ -92,6 +92,7 @@ export default function AdminLeadsPage() {
   const [selectedId, setSelectedId] = useState(INITIAL_LEADS[0].id);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [page, setPage] = useState(1);
   const detailRef = useRef(null);
 
   const lead = leads.find((l) => l.id === selectedId) || leads[0];
@@ -103,6 +104,12 @@ export default function AdminLeadsPage() {
       (statusFilter === 'All' || l.status === statusFilter) &&
       (!q || l.name.toLowerCase().includes(q) || l.mobile.includes(q) || l.area.toLowerCase().includes(q)));
   }, [leads, query, statusFilter]);
+
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const current = Math.min(page, pages);
+  const start = (current - 1) * PAGE_SIZE;
+  const pageLeads = filtered.slice(start, start + PAGE_SIZE);
+  const blanks = filtered.length ? PAGE_SIZE - pageLeads.length : 0; // keeps every page the same height
 
   const count = (s) => leads.filter((l) => l.status === s).length;
   const stats = [
@@ -122,72 +129,6 @@ export default function AdminLeadsPage() {
   };
 
   const resolve = () => setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
-=======
-import React, { useMemo, useState } from 'react';
-import ThemeSwitcher from '@/component/theme-toggle';
-import Sidebar from '@/app/component/Sidebar';
-// Customer leads table. All rows are DEMO data: replace `LEADS` with your API response.
-// Styles: shared `um-*` classes + `sb-*` sidebar classes in app/globals.css (no new CSS needed).
-
-const LEADS = [
-  ['Arun Kumar', '9876543210', 'Samsung', 'Gandhipuram', 'LED TV Repair', 'Screen flickers after 10 minutes'],
-  ['Priya Lakshmi', '9845012345', 'LG', 'RS Puram', 'Smart TV Repair', 'Apps keep crashing and Wi-Fi drops'],
-  ['Karthik Raja', '9786123456', 'Sony', 'Peelamedu', 'Display Replacement', 'Cracked screen after a fall'],
-  ['Divya Bharathi', '9988776655', 'Mi / Xiaomi', 'Singanallur', 'Sound Issues', 'No sound from speakers'],
-  ['Suresh Babu', '9677012345', 'OnePlus', 'Saibaba Colony', 'Power Issues', 'TV does not switch on'],
-  ['Meena Kumari', '9894123456', 'Samsung', 'Puliyakulam', 'Motherboard Repair', ''],
-  ['Vignesh S', '9715123456', 'TCL', 'Ramanathapuram', 'Wall Mounting', 'Need a 55 inch TV mounted on the wall'],
-  ['Anitha R', '9600123456', 'Panasonic', 'Gandhipuram', 'LCD TV Repair', 'Vertical lines on the screen'],
-  ['Mohan Raj', '9842123456', 'LG', 'Peelamedu', 'OLED TV Repair', 'Dark patches in the corners'],
-  ['Lakshmi Devi', '9751123456', 'Vu', 'RS Puram', 'Installation & Setup', 'New TV, need setup and a soundbar connection'],
-  ['Naveen Kumar', '9655443322', 'Sony', 'Singanallur', 'Power Issues', 'Red light blinks 6 times'],
-  ['Revathi M', '9442123456', 'Samsung', 'Saibaba Colony', 'Sound Issues', 'Sound is crackling at high volume'],
-  ['Prakash J', '9003123456', 'Other', 'Other areas', 'LED TV Repair', ''],
-  ['Sangeetha K', '9363123456', 'LG', 'Puliyakulam', 'Display Replacement', 'Backlight is dim'],
-  ['Dinesh Kumar', '9524123456', 'Mi / Xiaomi', 'Ramanathapuram', 'Smart TV Repair', 'Remote not pairing'],
-  ['Gayathri S', '9655123456', 'Samsung', 'Gandhipuram', 'Motherboard Repair', 'Turns off by itself'],
-  ['Rajesh Kannan', '9789123456', 'TCL', 'RS Puram', 'LCD TV Repair', 'Half of the screen is black'],
-  ['Kavitha P', '9566123456', 'Sony', 'Peelamedu', 'Sound Issues', ''],
-].map(([fullName, mobile, brand, area, service, issue], i) => ({ id: i + 1, fullName, mobile, brand, area, service, issue }));
-
-const PAGE_SIZE = 8;
-const uniq = (key) => [...new Set(LEADS.map((l) => l[key]))].sort();
-const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-
-const AVATAR_TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
-
-export default function AdminLeadsPage() {
-  const [query, setQuery] = useState('');
-  const [brand, setBrand] = useState('');
-  const [area, setArea] = useState('');
-  const [service, setService] = useState('');
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState(null);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return LEADS.filter((l) =>
-      (!brand || l.brand === brand) && (!area || l.area === area) && (!service || l.service === service) &&
-      (!q || l.fullName.toLowerCase().includes(q) || l.mobile.includes(q) || l.issue.toLowerCase().includes(q)));
-  }, [query, brand, area, service]);
-
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const current = Math.min(page, pages);
-  const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const hasFilter = query || brand || area || service;
-  const reset = (setter) => (e) => { setter(e.target.value); setPage(1); };
-  const clear = () => { setQuery(''); setBrand(''); setArea(''); setService(''); setPage(1); };
-
-  const filterSelect = (label, value, setter, options) => (
-    <div>
-      <label className="um-label um-label-caps">{label}</label>
-      <select value={value} onChange={reset(setter)} className="um-input um-input-sm cursor-pointer">
-        <option value="">All</option>
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
-    </div>
-  );
->>>>>>> 20eb101 (Updated-dashboard-UI)
 
   return (
     <div className="um-layout">
@@ -198,19 +139,11 @@ export default function AdminLeadsPage() {
           <div className="um-card um-header">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--accent)] bg-[color:var(--accent-light)] text-[color:var(--accent)]">
-<<<<<<< HEAD
                 <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><circle cx="9" cy="8" r="3.5" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3" /></svg>
               </div>
               <div>
                 <h1 className="dash-title">Customer <span className="auth-highlight-text">Leads</span></h1>
                 <p className="text-xs text-[color:var(--text-muted)]">View and manage customer inquiries</p>
-=======
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
-              </div>
-              <div>
-                <h1 className="dash-title">Customer <span className='auth-highlight-text'>Leads</span></h1>
-                <p className="text-xs text-[color:var(--text-muted)]">Customer details submitted from the booking form</p>
->>>>>>> 20eb101 (Updated-dashboard-UI)
               </div>
             </div>
             <ThemeSwitcher />
@@ -218,7 +151,6 @@ export default function AdminLeadsPage() {
 
           {/* Stats */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-<<<<<<< HEAD
             {stats.map((s, i) => (
               <div key={s.label} className="um-card relative overflow-hidden p-4 pb-9 sm:p-5 sm:pb-10">
                 <div className="flex items-center gap-3">
@@ -231,29 +163,14 @@ export default function AdminLeadsPage() {
                   </div>
                 </div>
                 <Spark color={s.color} seed={i * 2} />
-=======
-            {[
-              ['Total customers', LEADS.length, 'All submitted leads'],
-              ['Areas covered', uniq('area').length, 'In Coimbatore'],
-              ['TV brands', uniq('brand').length, 'Reported by customers'],
-              ['Service types', uniq('service').length, 'Requested'],
-            ].map(([label, value, hint]) => (
-              <div key={label} className="um-card um-stat">
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wider text-[color:var(--text-muted)]">{label}</p>
-                  <h3 className="mt-1 text-2xl font-bold text-[color:var(--text-primary)]">{value}</h3>
-                  <p className="mt-0.5 text-xs text-[color:var(--text-hint)]">{hint}</p>
-                </div>
->>>>>>> 20eb101 (Updated-dashboard-UI)
               </div>
             ))}
           </div>
 
-<<<<<<< HEAD
           {/* Lead list + selected shop */}
-          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
             {/* ===== Recent leads ===== */}
-            <section className="um-card p-4 sm:p-5" aria-label="Recent customer leads">
+            <section className="um-card flex flex-col p-4 sm:p-5" aria-label="Recent customer leads">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-bold text-[color:var(--text-primary)]">Recent Customer Leads</h2>
                 <span className="text-xs font-semibold text-[color:var(--accent)]">{filtered.length} of {leads.length}</span>
@@ -261,19 +178,19 @@ export default function AdminLeadsPage() {
               <div className="mb-3 grid grid-cols-[1fr_auto] gap-2">
                 <div className="relative">
                   <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text-hint)]" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-                  <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, mobile, area" aria-label="Search leads" className="um-input um-input-sm !pl-9" />
+                  <input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1); }} placeholder="Search name, mobile, area" aria-label="Search leads" className="um-input um-input-sm !pl-9" />
                 </div>
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status" className="um-input um-input-sm w-auto cursor-pointer">
+                <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} aria-label="Filter by status" className="um-input um-input-sm w-auto cursor-pointer">
                   <option value="All">All Status</option>
                   {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
 
-              <ul className="flex max-h-[640px] flex-col gap-1 overflow-y-auto pr-1">
-                {filtered.map((l) => {
+              <ul className="flex flex-1 flex-col gap-1">
+                {pageLeads.map((l) => {
                   const active = l.id === lead.id;
                   return (
-                    <li key={l.id}>
+                    <li key={l.id} className="flex min-h-[78px] flex-1">
                       <button type="button" onClick={() => selectLead(l)} aria-current={active ? 'true' : undefined}
                         className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border p-3 text-left transition-colors ${active ? 'border-[color:var(--accent)] bg-[color:var(--accent-light)]' : 'border-transparent hover:bg-[color:var(--bg-surface-2)]'}`}>
                         <Avatar name={l.name} id={l.id} />
@@ -294,12 +211,31 @@ export default function AdminLeadsPage() {
                     </li>
                   );
                 })}
+                {Array.from({ length: blanks }, (_, i) => <li key={`blank-${i}`} aria-hidden="true" className="hidden min-h-[78px] flex-1 lg:block" />)}
                 {filtered.length === 0 && <li className="py-10 text-center text-sm text-[color:var(--text-muted)]">No leads match your filters.</li>}
               </ul>
+
+              {/* Pagination: left / right arrows */}
+              <nav className="mt-3 flex items-center justify-between gap-3 border-t border-[color:var(--border)] pt-3" aria-label="Leads pagination">
+                <span className="text-xs text-[color:var(--text-muted)]">
+                  {filtered.length ? `${start + 1}–${start + pageLeads.length} of ${filtered.length}` : '0 of 0'}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => setPage(current - 1)} disabled={current === 1} aria-label="Previous page"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] text-[color:var(--text-secondary)] transition-colors hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[color:var(--border)] disabled:hover:text-[color:var(--text-secondary)]">
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><path d="m15 18-6-6 6-6" /></svg>
+                  </button>
+                  <span className="min-w-[3.25rem] text-center text-xs font-semibold text-[color:var(--text-primary)]">{current} / {pages}</span>
+                  <button type="button" onClick={() => setPage(current + 1)} disabled={current === pages} aria-label="Next page"
+                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] text-[color:var(--text-secondary)] transition-colors hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[color:var(--border)] disabled:hover:text-[color:var(--text-secondary)]">
+                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><path d="m9 18 6-6-6-6" /></svg>
+                  </button>
+                </div>
+              </nav>
             </section>
 
             {/* ===== Selected lead's shop ===== */}
-            <div ref={detailRef} className="flex scroll-mt-20 flex-col gap-5">
+            <div ref={detailRef} className="flex min-w-0 scroll-mt-20 flex-col gap-5">
               <section className="um-card overflow-hidden" aria-label="Shop details">
                 {/* red header */}
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-[linear-gradient(135deg,#dc2626_0%,#b91c1c_100%)] px-4 py-3.5 text-white sm:px-5">
@@ -316,14 +252,7 @@ export default function AdminLeadsPage() {
 
                 <div className="grid grid-cols-1 gap-5 p-4 sm:p-5 md:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_200px]">
                   <div className="relative h-[170px] overflow-hidden rounded-xl md:h-full md:min-h-[200px]">
-                    {/* <Image src='/smart-tv.jpg'  fill sizes="220px"  width={100} height={100} className="object-cover" /> */}
-                    <Image
-                      src="/smart-tv.jpg"
-                      alt="Admin Logo"
-                      width={150}
-                      height={150}
-                      className="object-over"
-                    />
+                    <Image src={shop.image} alt={shop.name} fill sizes="220px" className="object-cover" />
                     <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">✓ Trusted Shop</span>
                   </div>
 
@@ -360,7 +289,7 @@ export default function AdminLeadsPage() {
               </section>
 
               {/* Customer lead details for the chosen lead */}
-              <section className="um-card p-4 sm:p-5" aria-label="Customer lead details">
+              <section className="um-card flex flex-1 flex-col p-4 sm:p-5" aria-label="Customer lead details">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="flex items-center gap-2 text-base font-bold text-[color:var(--text-primary)]">
                     <span className="text-[color:var(--accent)]"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg></span>
@@ -369,7 +298,7 @@ export default function AdminLeadsPage() {
                   <StatusPill status={lead.status} />
                 </div>
 
-                <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+                <div className="mb-5 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                   <Detail label="Customer Name" icon={<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>}>{lead.name}</Detail>
                   <Detail label="Issue Description" icon={<><path d="M5 3h14v18H5z" /><path d="M9 8h6M9 12h6M9 16h3" /></>}>{lead.issue || 'No description provided.'}</Detail>
                   <Detail label="Phone Number" icon={<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 8.9a16 16 0 0 0 6 6l1.2-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.8 2.1Z" />}>+91 {lead.mobile}</Detail>
@@ -380,7 +309,7 @@ export default function AdminLeadsPage() {
                   <Detail label="Service Type" icon={<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6 2.6-2.2Z" />}>{lead.service}</Detail>
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center justify-end gap-3 border-t border-[color:var(--border)] pt-4">
+                <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-[color:var(--border)] pt-4">
                   <button type="button" onClick={resolve} disabled={lead.status === 'Resolved'} className="cursor-pointer rounded-xl border border-[color:var(--border)] px-4 py-2 text-xs font-semibold text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-surface-2)] disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm">
                     {lead.status === 'Resolved' ? '✓ Resolved' : 'Mark as Resolved'}
                   </button>
@@ -390,110 +319,6 @@ export default function AdminLeadsPage() {
             </div>
           </div>
         </div>
-=======
-          {/* Filters */}
-          <div className="um-card space-y-4 p-4 sm:p-5">
-            <div className="relative">
-              <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text-hint)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-              <input value={query} onChange={reset(setQuery)} placeholder="Search by name, mobile or issue" className="um-input um-input-sm !pl-10" aria-label="Search leads" />
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {filterSelect('TV Brand', brand, setBrand, uniq('brand'))}
-              {filterSelect('Area', area, setArea, uniq('area'))}
-              {filterSelect('Service Type', service, setService, uniq('service'))}
-            </div>
-            {hasFilter && (
-              <div className="flex items-center justify-between text-xs text-[color:var(--text-muted)]">
-                <span>{filtered.length} result{filtered.length === 1 ? '' : 's'}</span>
-                <button type="button" onClick={clear} className="um-btn-ghost !px-3 !py-1">Clear filters</button>
-              </div>
-            )}
-          </div>
-
-          {/* Table */}
-          <div className="um-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[960px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-[color:var(--border)] bg-[color:var(--bg-surface-2)] text-[11px] font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-                    <th className="py-3.5 pl-5 pr-2 w-12">#</th>
-                    <th className="px-4 py-3.5">Full Name</th>
-                    <th className="px-4 py-3.5">Mobile Number</th>
-                    <th className="px-4 py-3.5">TV Brand</th>
-                    <th className="px-4 py-3.5">Area</th>
-                    <th className="px-4 py-3.5">Service Type</th>
-                    <th className="px-4 py-3.5">Issue</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((l) => (
-                    <tr key={l.id} onClick={() => setSelected(l)} className="cursor-pointer border-b border-[color:var(--border)] text-sm transition-colors last:border-b-0 hover:bg-[color:var(--bg-surface-2)]">
-                      <td className="py-3.5 pl-5 pr-2 text-xs text-[color:var(--text-hint)]">{l.id}</td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: AVATAR_TONES[l.id % AVATAR_TONES.length] }}>{initials(l.fullName)}</span>
-                          <span className="font-semibold text-[color:var(--text-primary)]">{l.fullName}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">+91 {l.mobile}</td>
-                      <td className="px-4 py-3.5"><span className="um-pill text-xs">{l.brand}</span></td>
-                      <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">{l.area}</td>
-                      <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">{l.service}</td>
-                      <td className="max-w-[240px] truncate px-4 py-3.5 text-[color:var(--text-muted)]" title={l.issue}>{l.issue || '—'}</td>
-                    </tr>
-                  ))}
-                  {rows.length === 0 && (
-                    <tr><td colSpan={7} className="px-4 py-14 text-center text-sm text-[color:var(--text-muted)]">No leads match your filters.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Pagination */}
-            <div className="flex flex-col items-center justify-between gap-3 border-t border-[color:var(--border)] px-5 py-3 text-xs text-[color:var(--text-muted)] sm:flex-row">
-              <span>Showing {filtered.length ? (current - 1) * PAGE_SIZE + 1 : 0}–{Math.min(current * PAGE_SIZE, filtered.length)} of {filtered.length}</span>
-              <div className="flex items-center gap-2">
-                <button type="button" className="um-btn-ghost" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</button>
-                <span className="font-semibold text-[color:var(--text-primary)]">{current} / {pages}</span>
-                <button type="button" className="um-btn-ghost" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Detail modal */}
-        {selected && (
-          <div className="um-overlay" onClick={() => setSelected(null)}>
-            <div className="um-modal" role="dialog" aria-modal="true" aria-label="Customer details" onClick={(e) => e.stopPropagation()}>
-              <div className="um-modal-head">
-                <h2 className="text-base font-bold text-[color:var(--text-primary)]">Customer Details</h2>
-                <button type="button" className="um-close" onClick={() => setSelected(null)} aria-label="Close">
-                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                </button>
-              </div>
-              <dl className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
-                {[
-                  ['Full Name', selected.fullName], ['Mobile Number', `+91 ${selected.mobile}`],
-                  ['TV Brand', selected.brand], ['Area in Coimbatore', selected.area],
-                  ['Service Type', selected.service],
-                ].map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="um-label um-label-caps">{k}</dt>
-                    <dd className="text-sm font-semibold text-[color:var(--text-primary)]">{v}</dd>
-                  </div>
-                ))}
-                <div className="sm:col-span-2">
-                  <dt className="um-label um-label-caps">Issue</dt>
-                  <dd className="text-sm text-[color:var(--text-secondary)]">{selected.issue || 'No description provided.'}</dd>
-                </div>
-              </dl>
-              <div className="um-modal-foot px-6 pb-4">
-                <a href={`tel:+91${selected.mobile}`} className="um-btn-primary no-underline">Call customer</a>
-              </div>
-            </div>
-          </div>
-        )}
->>>>>>> 20eb101 (Updated-dashboard-UI)
       </main>
     </div>
   );
