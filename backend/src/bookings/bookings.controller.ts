@@ -5,10 +5,14 @@ import {
   Get,
   Param,
   Post,
+  Query,
+  Req,
   BadRequestException,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiBody, ApiOperation } from '@nestjs/swagger';
+import type { Request } from 'express';
+import { JwtService } from '@nestjs/jwt';
+import { ApiTags, ApiBody, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard.js';
 import { BookingsService } from './bookings.service.js';
@@ -18,7 +22,30 @@ import { BookingsService } from './bookings.service.js';
 export class BookingsController {
   constructor(
     private readonly bookingsService: BookingsService,
+    private readonly jwtService: JwtService,
   ) {}
+
+  private async resolveUserCriteria(req: Request, fallbackEmail?: string): Promise<{ userId?: number; email?: string }> {
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      try {
+        const payload = await this.jwtService.verifyAsync(token);
+        if (payload?.sub) {
+          return { userId: Number(payload.sub), email: payload?.email };
+        }
+        if (payload?.email) {
+          return { email: payload.email };
+        }
+      } catch {
+        // Token invalid or expired, fallback to query email below
+      }
+    }
+    if (fallbackEmail && fallbackEmail.trim()) {
+      return { email: fallbackEmail.trim() };
+    }
+    return {};
+  }
 
   @Post()
   @ApiOperation({ summary: 'Create a new TV repair booking' })
@@ -62,12 +89,50 @@ export class BookingsController {
     });
   }
 
+  @Get('my-leads')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Shop Owner: Get customer leads filtered by shop location after admin approval' })
+  @ApiQuery({ name: 'email', required: false, description: 'Optional fallback email if not using Bearer token' })
+  async getMyLeads(
+    @Req() req: Request,
+    @Query('email') email?: string,
+  ) {
+    const criteria = await this.resolveUserCriteria(req, email);
+    if (!criteria.userId && !criteria.email) {
+      return {
+        isApproved: false,
+        status: 'UNAUTHORIZED',
+        message: 'Please log in with your shop account to view leads.',
+        serviceAreas: [],
+        count: 0,
+        leads: [],
+      };
+    }
+    return this.bookingsService.getShopOwnerLeads(criteria);
+  }
+
   @Get()
-  async getAllBookings() {
-    return this.bookingsService.getAllBookings();
+  @ApiOperation({ summary: 'Get all bookings (or filtered by area or shop owner email)' })
+  @ApiQuery({ name: 'area', required: false, description: 'Filter bookings by area' })
+  @ApiQuery({ name: 'email', required: false, description: 'Shop owner email to get their approved location leads' })
+  async getAllBookings(
+    @Req() req: Request,
+    @Query('area') area?: string,
+    @Query('email') email?: string,
+  ) {
+    // If shop owner email or token is explicitly passed to filter for that shop
+    if (email && email.trim()) {
+      return this.bookingsService.getShopOwnerLeads({ email: email.trim() });
+    }
+    const criteria = await this.resolveUserCriteria(req);
+    if (criteria.userId || criteria.email) {
+      return this.bookingsService.getShopOwnerLeads(criteria);
+    }
+    return this.bookingsService.getAllBookings(area);
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Get single booking by ID' })
   findOne(@Param('id') id: string) {
     return this.bookingsService.findOne(Number(id));
   }
