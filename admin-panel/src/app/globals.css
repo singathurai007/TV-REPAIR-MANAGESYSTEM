@@ -1883,7 +1883,11 @@ body {
 
   /* ====================== SIDEBAR (sb-*) ====================== */
   .sb {
+<<<<<<< HEAD
+    @apply fixed inset-y-0 left-0 z-40 flex w-73 flex-col p-4;
+=======
     @apply fixed inset-y-0 left-0 z-40 flex w-72 flex-col p-4;
+>>>>>>> 20eb101 (Updated-dashboard-UI)
     background: var(--bg-surface);
     border-right: 1px solid var(--bg-card-border);
     color: var(--text-primary);
