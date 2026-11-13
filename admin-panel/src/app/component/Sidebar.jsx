@@ -23,7 +23,7 @@ const NAV = [
       key: "leds", label: "Leads", href: "/customer-leads",
       icon: <><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></>,
     },
-    { key: "accounts", label: "Accounts", href: "",
+    { key: "accounts", label: "Accounts", href: "/shop-details",
       icon: <><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></> },
     { key: "statistics", label: "Statistics", href: "",
       icon: <><line x1="18" y1="20" x2="18" y2="10" /><line x1="12" y1="20" x2="12" y2="4" /><line x1="6" y1="20" x2="6" y2="14" /></> },
@@ -54,7 +54,7 @@ export default function Sidebar({ active = "dashboard" }) {
                     {/* Logo + title */}
                     <div className="sb-brand group">
                         <Image
-                            src="/access.jpg"
+                            src="/system-administration.png"
                             alt="Admin Logo"
                             width={40}
                             height={40}
