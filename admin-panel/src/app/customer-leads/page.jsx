@@ -27,21 +27,6 @@ const SHOPS = {
   },
 };
 
-const INITIAL_LEADS = [
-  ['Divya Bharathi', '9988776655', 'Peelamedu', 'Panasonic', 'LED TV Repair', 'Dim display backlight, sound is working fine.', 'New', 'Just now', 'Nov 14, 2026', '10:00 AM – 12:00 PM', 's3'],
-  ['Arun Prasad', '9012345678', 'Saibaba Colony', 'OnePlus', 'Power Issues', 'TV powers off automatically after 10 minutes.', 'New', '5 min ago', 'Nov 14, 2026', '9:00 AM – 11:00 AM', 's2'],
-  ['Sneha Patel', '9123456789', 'Singanallur', 'Mi / Xiaomi', 'Sound Issues', 'No sound coming from built-in speakers.', 'Pending', '18 min ago', 'Nov 14, 2026', '4:00 PM – 6:00 PM', 's1'],
-  ['Vikram Singh', '9988766554', 'Peelamedu', 'Sony', 'LED TV Repair', 'Horizontal lines on display screen.', 'Booked', '25 min ago', 'Nov 14, 2026', '11:00 AM – 1:00 PM', 's3'],
-  ['Priya Sharma', '8765432109', 'RS Puram', 'LG', 'Smart TV Repair', 'Apps keep crashing and Wi-Fi drops.', 'Viewed', '1 hr ago', 'Nov 14, 2026', '2:00 PM – 4:00 PM', 's2'],
-  ['Rahul Kumar', '9876543210', 'Gandhipuram', 'Samsung', 'LED TV Repair', 'TV not turning ON, red power LED blinking.', 'Booked', '2 hr ago', 'Nov 14, 2026', '10:00 AM – 12:00 PM', 's1'],
-  ['arun', '9187784521', 'Town Hall', 'LG', 'TV Installation', 'Need wall mounting for 43 inch LG TV.', 'New', '1 day ago', 'Nov 13, 2026', '11:00 AM – 1:00 PM', 's1'],
-  ['Karthik', '9876543210', 'Gandhipuram', 'Samsung', 'LED TV Repair', 'Display flickering continuously.', 'Resolved', '3 days ago', 'Nov 11, 2026', '12:00 PM – 2:00 PM', 's1'],
-  ['sam', '7505783057', 'Gandhipuram', 'LG', 'LED TV Repair', 'Half screen black.', 'Resolved', '5 days ago', 'Nov 09, 2026', '3:00 PM – 5:00 PM', 's1'],
-  ['kumar', '7865776776', 'Ukkadam', 'Intex', 'LED TV Repair', 'No power, power board issue.', 'Resolved', '7 days ago', 'Nov 07, 2026', '1:00 PM – 3:00 PM', 's2'],
-  ['Arun Kumar', '9876543210', 'Gandhipuram', 'Samsung', 'TV Repair', 'General servicing and cleaning.', 'Resolved', '10 days ago', 'Nov 04, 2026', '10:00 AM – 12:00 PM', 's1'],
-].map(([name, mobile, area, brand, service, issue, status, ago, prefDate, prefTime, shopId], i) => (
-  { id: i + 1, name, mobile, area, brand, service, issue, status, ago, prefDate, prefTime, shopId }));
-
 const STATUS_STYLE = {
   New: 'bg-[rgba(239,68,68,0.12)] text-[#dc2626] dark:text-[#f87171]',
   Viewed: 'bg-[rgba(59,130,246,0.14)] text-[#2563eb] dark:text-[#60a5fa]',
@@ -52,7 +37,7 @@ const STATUS_STYLE = {
 const PAGE_SIZE = 5; // leads per page (left / right arrows)
 const STATUSES = ['New', 'Viewed', 'Booked', 'Pending', 'Resolved'];
 const TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
-const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const initials = (n) => (n || '').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
 function Avatar({ name, id, size = 'h-11 w-11' }) {
@@ -64,7 +49,7 @@ function Avatar({ name, id, size = 'h-11 w-11' }) {
 }
 
 function StatusPill({ status }) {
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>{status}</span>;
+  return <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[status] || STATUS_STYLE.New}`}>{status || 'New'}</span>;
 }
 
 /* Small decorative trend line inside each stat card */
@@ -91,14 +76,15 @@ function Detail({ icon, label, children }) {
 }
 
 export default function AdminLeadsPage() {
-  const [leads, setLeads] = useState(INITIAL_LEADS);
-  const [selectedId, setSelectedId] = useState(INITIAL_LEADS[0].id);
+  const [leads, setLeads] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
   const detailRef = useRef(null);
 
-  // Fetch real database leads on mount and poll every 5 seconds so new leads appear in real-time
+  // Fetch real original database leads on mount and poll every 5 seconds so new leads appear in real-time
   useEffect(() => {
     let isMounted = true;
     async function loadLiveLeads() {
@@ -106,12 +92,15 @@ export default function AdminLeadsPage() {
         const res = await fetch('http://localhost:3000/bookings');
         if (res.ok) {
           const liveData = await res.json();
-          if (isMounted && Array.isArray(liveData) && liveData.length > 0) {
+          if (isMounted && Array.isArray(liveData)) {
             setLeads(liveData);
+            setSelectedId((prev) => (prev && liveData.some((l) => l.id === prev) ? prev : liveData[0]?.id || null));
           }
         }
       } catch (err) {
-        console.error('Error fetching live leads:', err);
+        console.error('Error fetching live leads from Prisma database:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
       }
     }
 
@@ -123,7 +112,7 @@ export default function AdminLeadsPage() {
     };
   }, []);
 
-  const lead = leads.find((l) => l.id === selectedId) || leads[0] || {};
+  const lead = leads.find((l) => l.id === selectedId) || leads[0] || null;
   const shop = (lead && SHOPS[lead.shopId]) || SHOPS.s1;
 
   const filtered = useMemo(() => {

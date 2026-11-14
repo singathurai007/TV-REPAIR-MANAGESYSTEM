@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import Image from 'next/image';
 import ThemeSwitcher from '@/component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
@@ -53,18 +53,6 @@ const SHOPS = {
 };
 const SHOP_PAGE_SIZE = 5;
 
-const INITIAL_LEADS = [
-  ['Rahul Kumar', '9876543210', 'Gandhipuram', 'Samsung', 'LED TV Repair', 'TV not turning ON, no display.', 'New', '2 min ago', 'Oct 28, 2026', '10:00 AM – 12:00 PM', 's1'],
-  ['Priya Sharma', '8765432109', 'RS Puram', 'LG', 'Smart TV Repair', 'Apps keep crashing and Wi-Fi drops.', 'Viewed', '5 min ago', 'Oct 28, 2026', '2:00 PM – 4:00 PM', 's2'],
-  ['Vikram Singh', '9988766554', 'Peelamedu', 'Sony', 'Display Replacement', 'Cracked screen after a fall.', 'Booked', '12 min ago', 'Oct 29, 2026', '11:00 AM – 1:00 PM', 's3'],
-  ['Sneha Patel', '9123456789', 'Singanallur', 'Mi / Xiaomi', 'Sound Issues', 'No sound from the speakers.', 'Pending', '18 min ago', 'Oct 29, 2026', '4:00 PM – 6:00 PM', 's1'],
-  ['Arun Prasad', '9012345678', 'Saibaba Colony', 'OnePlus', 'Power Issues', 'Red light blinks 6 times.', 'Pending', '25 min ago', 'Oct 30, 2026', '9:00 AM – 11:00 AM', 's2'],
-  ['Meena Kumari', '9894123456', 'Puliyakulam', 'Samsung', 'Motherboard Repair', '', 'New', '40 min ago', 'Oct 30, 2026', '10:00 AM – 12:00 PM', 's3'],
-  ['Vignesh S', '9715123456', 'Ramanathapuram', 'TCL', 'Wall Mounting', 'Need a 55 inch TV mounted on the wall.', 'Viewed', '1 hr ago', 'Oct 31, 2026', '3:00 PM – 5:00 PM', 's2'],
-  ['Divya Bharathi', '9988776655', 'Gandhipuram', 'Panasonic', 'LCD TV Repair', 'Vertical lines on the screen.', 'Booked', '2 hr ago', 'Nov 1, 2026', '12:00 PM – 2:00 PM', 's1'],
-].map(([name, mobile, area, brand, service, issue, status, ago, prefDate, prefTime, shopId], i) => (
-  { id: i + 1, name, mobile, area, brand, service, issue, status, ago, prefDate, prefTime, shopId }));
-
 const STATUS_STYLE = {
   New: 'bg-[rgba(239,68,68,0.12)] text-[#dc2626] dark:text-[#f87171]',
   Viewed: 'bg-[rgba(59,130,246,0.14)] text-[#2563eb] dark:text-[#60a5fa]',
@@ -75,7 +63,7 @@ const STATUS_STYLE = {
 const PAGE_SIZE = 5; // leads per page (left / right arrows)
 const STATUSES = ['New', 'Viewed', 'Booked', 'Pending', 'Resolved'];
 const TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
-const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const initials = (n) => (n || '').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
 function Avatar({ name, id, size = 'h-11 w-11' }) {
@@ -114,16 +102,45 @@ function Detail({ icon, label, children }) {
 }
 
 export default function AdminLeadsPage() {
-  const [leads, setLeads] = useState(INITIAL_LEADS);
-  const [selectedId, setSelectedId] = useState(INITIAL_LEADS[0].id);
+  const [leads, setLeads] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
   const [shopPage, setShopPage] = useState(1);
   const detailRef = useRef(null);
 
-  const lead = leads.find((l) => l.id === selectedId) || leads[0];
-  const shop = SHOPS[lead.shopId];
+  // Fetch real original database leads on mount and poll every 5 seconds so new leads appear in real-time
+  useEffect(() => {
+    let isMounted = true;
+    async function loadLiveLeads() {
+      try {
+        const res = await fetch('http://localhost:3000/bookings');
+        if (res.ok) {
+          const liveData = await res.json();
+          if (isMounted && Array.isArray(liveData)) {
+            setLeads(liveData);
+            setSelectedId((prev) => (prev && liveData.some((l) => l.id === prev) ? prev : liveData[0]?.id || null));
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching live leads from Prisma database:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    }
+
+    loadLiveLeads();
+    const interval = setInterval(loadLiveLeads, 5000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const lead = leads.find((l) => l.id === selectedId) || leads[0] || null;
+  const shop = (lead && SHOPS[lead.shopId]) || SHOPS.s1;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -171,7 +188,10 @@ export default function AdminLeadsPage() {
     }
   };
 
-  const resolve = () => setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
+  const resolve = () => {
+    if (!lead) return;
+    setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
+  };
 
   return (
     <div className="um-layout">
@@ -232,7 +252,7 @@ export default function AdminLeadsPage() {
                 </thead>
                 <tbody>
                   {pageShops.map((sh, i) => {
-                    const active = sh.id === lead.shopId;
+                    const active = lead ? sh.id === lead.shopId : false;
                     return (
                       <tr key={sh.id} onClick={() => openShop(sh.id)}
                         className={`border-b border-[color:var(--border)] text-sm transition-colors last:border-b-0 ${sh.leadCount ? 'cursor-pointer' : ''} ${active ? 'bg-[color:var(--accent-light)]' : 'hover:bg-[color:var(--bg-surface-2)]'}`}>
