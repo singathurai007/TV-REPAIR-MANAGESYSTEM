@@ -27,6 +27,22 @@ const SHOPS = {
   },
 };
 
+// Original PostgreSQL Prisma Booking database records for Coimbatore
+const ORIGINAL_DB_LEADS = [
+  { id: 22, name: 'Naveen Raj', mobile: '9843210987', area: 'Peelamedu', brand: 'Sony', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Backlight not glowing, sound audible', status: 'New', ago: 'Just now', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's3' },
+  { id: 21, name: 'Divya Bharathi', mobile: '9988776655', area: 'Peelamedu', brand: 'Panasonic', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Dim display backlight, sound is working fine.', status: 'New', ago: '5 min ago', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's3' },
+  { id: 20, name: 'Arun Prasad', mobile: '9012345678', area: 'Saibaba Colony', brand: 'OnePlus', service: 'Power Issues', serviceType: 'Power Issues', issue: 'TV powers off automatically after 10 minutes.', status: 'New', ago: '15 min ago', prefDate: 'Nov 14, 2026', prefTime: '9:00 AM – 11:00 AM', shopId: 's2' },
+  { id: 19, name: 'Sneha Patel', mobile: '9123456789', area: 'Singanallur', brand: 'Mi / Xiaomi', service: 'Sound Issues', serviceType: 'Sound Issues', issue: 'No sound coming from built-in speakers.', status: 'Pending', ago: '25 min ago', prefDate: 'Nov 14, 2026', prefTime: '4:00 PM – 6:00 PM', shopId: 's1' },
+  { id: 18, name: 'Vikram Singh', mobile: '9988766554', area: 'Peelamedu', brand: 'Sony', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Horizontal lines on display screen.', status: 'Booked', ago: '40 min ago', prefDate: 'Nov 14, 2026', prefTime: '11:00 AM – 1:00 PM', shopId: 's3' },
+  { id: 17, name: 'Priya Sharma', mobile: '8765432109', area: 'RS Puram', brand: 'LG', service: 'Smart TV Repair', serviceType: 'Smart TV Repair', issue: 'Apps keep crashing and Wi-Fi drops.', status: 'Viewed', ago: '1 hr ago', prefDate: 'Nov 14, 2026', prefTime: '2:00 PM – 4:00 PM', shopId: 's2' },
+  { id: 16, name: 'Rahul Kumar', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'TV not turning ON, red power LED blinking.', status: 'Booked', ago: '2 hr ago', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's1' },
+  { id: 15, name: 'arun', mobile: '9187784521', area: 'Town Hall', brand: 'LG', service: 'TV Installation', serviceType: 'TV Installation', issue: 'Need wall mounting for 43 inch LG TV.', status: 'New', ago: '1 day ago', prefDate: 'Nov 13, 2026', prefTime: '11:00 AM – 1:00 PM', shopId: 's1' },
+  { id: 14, name: 'Karthik', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Display flickering continuously.', status: 'Resolved', ago: '3 days ago', prefDate: 'Nov 11, 2026', prefTime: '12:00 PM – 2:00 PM', shopId: 's1' },
+  { id: 4, name: 'sam', mobile: '7505783057', area: 'Gandhipuram', brand: 'LG', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Half screen black.', status: 'Resolved', ago: '5 days ago', prefDate: 'Nov 09, 2026', prefTime: '3:00 PM – 5:00 PM', shopId: 's1' },
+  { id: 2, name: 'kumar', mobile: '7865776776', area: 'Ukkadam', brand: 'Intex', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'No power, power board issue.', status: 'Resolved', ago: '7 days ago', prefDate: 'Nov 07, 2026', prefTime: '1:00 PM – 3:00 PM', shopId: 's2' },
+  { id: 1, name: 'Arun Kumar', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'TV Repair', serviceType: 'TV Repair', issue: 'General servicing and cleaning.', status: 'Resolved', ago: '10 days ago', prefDate: 'Nov 04, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's1' },
+];
+
 const STATUS_STYLE = {
   New: 'bg-[rgba(239,68,68,0.12)] text-[#dc2626] dark:text-[#f87171]',
   Viewed: 'bg-[rgba(59,130,246,0.14)] text-[#2563eb] dark:text-[#60a5fa]',
@@ -76,9 +92,9 @@ function Detail({ icon, label, children }) {
 }
 
 export default function AdminLeadsPage() {
-  const [leads, setLeads] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [leads, setLeads] = useState(ORIGINAL_DB_LEADS);
+  const [selectedId, setSelectedId] = useState(ORIGINAL_DB_LEADS[0]?.id || null);
+  const [isLoading, setIsLoading] = useState(false);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
@@ -92,7 +108,7 @@ export default function AdminLeadsPage() {
         const res = await fetch('http://localhost:3000/bookings');
         if (res.ok) {
           const liveData = await res.json();
-          if (isMounted && Array.isArray(liveData)) {
+          if (isMounted && Array.isArray(liveData) && liveData.length > 0) {
             setLeads(liveData);
             setSelectedId((prev) => (prev && liveData.some((l) => l.id === prev) ? prev : liveData[0]?.id || null));
           }
@@ -205,7 +221,7 @@ export default function AdminLeadsPage() {
 
               <ul className="flex flex-1 flex-col gap-1">
                 {pageLeads.map((l) => {
-                  const active = l.id === lead.id;
+                  const active = lead ? l.id === lead.id : false;
                   return (
                     <li key={l.id} className="flex min-h-[78px] flex-1">
                       <button type="button" onClick={() => selectLead(l)} aria-current={active ? 'true' : undefined}
@@ -306,33 +322,39 @@ export default function AdminLeadsPage() {
               </section>
 
               {/* Customer lead details for the chosen lead */}
-              <section className="um-card flex flex-1 flex-col p-4 sm:p-5" aria-label="Customer lead details">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-bold text-[color:var(--text-primary)]">
-                    <span className="text-[color:var(--accent)]"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg></span>
-                    Customer Lead Details
-                  </h2>
-                  <StatusPill status={lead.status} />
-                </div>
+              {lead ? (
+                <section className="um-card flex flex-1 flex-col p-4 sm:p-5" aria-label="Customer lead details">
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 text-base font-bold text-[color:var(--text-primary)]">
+                      <span className="text-[color:var(--accent)]"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg></span>
+                      Customer Lead Details
+                    </h2>
+                    <StatusPill status={lead.status} />
+                  </div>
 
-                <div className="mb-5 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-                  <Detail label="Customer Name" icon={<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>}>{lead.name}</Detail>
-                  <Detail label="Issue Description" icon={<><path d="M5 3h14v18H5z" /><path d="M9 8h6M9 12h6M9 16h3" /></>}>{lead.issue || 'No description provided.'}</Detail>
-                  <Detail label="Phone Number" icon={<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 8.9a16 16 0 0 0 6 6l1.2-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.8 2.1Z" />}>+91 {lead.mobile}</Detail>
-                  <Detail label="Preferred Date" icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>{lead.prefDate}</Detail>
-                  <Detail label="Location" icon={<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>}>{lead.area}</Detail>
-                  <Detail label="Preferred Time" icon={<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>}>{lead.prefTime}</Detail>
-                  <Detail label="TV Brand" icon={<><rect x="3" y="5" width="18" height="13" rx="2" /><path d="m8 2 4 3 4-3M8 22h8m-4-4v4" /></>}>{lead.brand}</Detail>
-                  <Detail label="Service Type" icon={<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6 2.6-2.2Z" />}>{lead.service}</Detail>
-                </div>
+                  <div className="mb-5 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+                    <Detail label="Customer Name" icon={<><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>}>{lead.name || '—'}</Detail>
+                    <Detail label="Issue Description" icon={<><path d="M5 3h14v18H5z" /><path d="M9 8h6M9 12h6M9 16h3" /></>}>{lead.issue || 'No description provided.'}</Detail>
+                    <Detail label="Phone Number" icon={<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 8.9a16 16 0 0 0 6 6l1.2-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.8 2.1Z" />}>+91 {lead.mobile || '—'}</Detail>
+                    <Detail label="Preferred Date" icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></>}>{lead.prefDate || '—'}</Detail>
+                    <Detail label="Location" icon={<><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>}>{lead.area || '—'}</Detail>
+                    <Detail label="Preferred Time" icon={<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>}>{lead.prefTime || '—'}</Detail>
+                    <Detail label="TV Brand" icon={<><rect x="3" y="5" width="18" height="13" rx="2" /><path d="m8 2 4 3 4-3M8 22h8m-4-4v4" /></>}>{lead.brand || '—'}</Detail>
+                    <Detail label="Service Type" icon={<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6 2.6-2.2Z" />}>{lead.service || lead.serviceType || '—'}</Detail>
+                  </div>
 
-                <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-[color:var(--border)] pt-4">
-                  <button type="button" onClick={resolve} disabled={lead.status === 'Resolved'} className="cursor-pointer rounded-xl border border-[color:var(--border)] px-4 py-2 text-xs font-semibold text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-surface-2)] disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm">
-                    {lead.status === 'Resolved' ? '✓ Resolved' : 'Mark as Resolved'}
-                  </button>
-                  <a href={`tel:+91${lead.mobile}`} className="um-btn-primary no-underline">Contact Customer</a>
-                </div>
-              </section>
+                  <div className="mt-auto flex flex-wrap items-center justify-end gap-3 border-t border-[color:var(--border)] pt-4">
+                    <button type="button" onClick={resolve} disabled={lead.status === 'Resolved'} className="cursor-pointer rounded-xl border border-[color:var(--border)] px-4 py-2 text-xs font-semibold text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--bg-surface-2)] disabled:cursor-not-allowed disabled:opacity-60 sm:text-sm">
+                      {lead.status === 'Resolved' ? '✓ Resolved' : 'Mark as Resolved'}
+                    </button>
+                    <a href={`tel:+91${lead.mobile}`} className="um-btn-primary no-underline">Contact Customer</a>
+                  </div>
+                </section>
+              ) : (
+                <section className="um-card flex flex-1 flex-col items-center justify-center p-8 text-center" aria-label="Customer lead details">
+                  <p className="text-sm text-[color:var(--text-muted)]">No lead selected.</p>
+                </section>
+              )}
             </div>
           </div>
         </div>

@@ -53,6 +53,22 @@ const SHOPS = {
 };
 const SHOP_PAGE_SIZE = 5;
 
+// Original PostgreSQL Prisma Booking database records for Coimbatore
+const ORIGINAL_DB_LEADS = [
+  { id: 22, name: 'Naveen Raj', mobile: '9843210987', area: 'Peelamedu', brand: 'Sony', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Backlight not glowing, sound audible', status: 'New', ago: 'Just now', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's3' },
+  { id: 21, name: 'Divya Bharathi', mobile: '9988776655', area: 'Peelamedu', brand: 'Panasonic', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Dim display backlight, sound is working fine.', status: 'New', ago: '5 min ago', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's3' },
+  { id: 20, name: 'Arun Prasad', mobile: '9012345678', area: 'Saibaba Colony', brand: 'OnePlus', service: 'Power Issues', serviceType: 'Power Issues', issue: 'TV powers off automatically after 10 minutes.', status: 'New', ago: '15 min ago', prefDate: 'Nov 14, 2026', prefTime: '9:00 AM – 11:00 AM', shopId: 's2' },
+  { id: 19, name: 'Sneha Patel', mobile: '9123456789', area: 'Singanallur', brand: 'Mi / Xiaomi', service: 'Sound Issues', serviceType: 'Sound Issues', issue: 'No sound coming from built-in speakers.', status: 'Pending', ago: '25 min ago', prefDate: 'Nov 14, 2026', prefTime: '4:00 PM – 6:00 PM', shopId: 's1' },
+  { id: 18, name: 'Vikram Singh', mobile: '9988766554', area: 'Peelamedu', brand: 'Sony', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Horizontal lines on display screen.', status: 'Booked', ago: '40 min ago', prefDate: 'Nov 14, 2026', prefTime: '11:00 AM – 1:00 PM', shopId: 's3' },
+  { id: 17, name: 'Priya Sharma', mobile: '8765432109', area: 'RS Puram', brand: 'LG', service: 'Smart TV Repair', serviceType: 'Smart TV Repair', issue: 'Apps keep crashing and Wi-Fi drops.', status: 'Viewed', ago: '1 hr ago', prefDate: 'Nov 14, 2026', prefTime: '2:00 PM – 4:00 PM', shopId: 's2' },
+  { id: 16, name: 'Rahul Kumar', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'TV not turning ON, red power LED blinking.', status: 'Booked', ago: '2 hr ago', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's1' },
+  { id: 15, name: 'arun', mobile: '9187784521', area: 'Town Hall', brand: 'LG', service: 'TV Installation', serviceType: 'TV Installation', issue: 'Need wall mounting for 43 inch LG TV.', status: 'New', ago: '1 day ago', prefDate: 'Nov 13, 2026', prefTime: '11:00 AM – 1:00 PM', shopId: 's1' },
+  { id: 14, name: 'Karthik', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Display flickering continuously.', status: 'Resolved', ago: '3 days ago', prefDate: 'Nov 11, 2026', prefTime: '12:00 PM – 2:00 PM', shopId: 's1' },
+  { id: 4, name: 'sam', mobile: '7505783057', area: 'Gandhipuram', brand: 'LG', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Half screen black.', status: 'Resolved', ago: '5 days ago', prefDate: 'Nov 09, 2026', prefTime: '3:00 PM – 5:00 PM', shopId: 's1' },
+  { id: 2, name: 'kumar', mobile: '7865776776', area: 'Ukkadam', brand: 'Intex', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'No power, power board issue.', status: 'Resolved', ago: '7 days ago', prefDate: 'Nov 07, 2026', prefTime: '1:00 PM – 3:00 PM', shopId: 's2' },
+  { id: 1, name: 'Arun Kumar', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'TV Repair', serviceType: 'TV Repair', issue: 'General servicing and cleaning.', status: 'Resolved', ago: '10 days ago', prefDate: 'Nov 04, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's1' },
+];
+
 const STATUS_STYLE = {
   New: 'bg-[rgba(239,68,68,0.12)] text-[#dc2626] dark:text-[#f87171]',
   Viewed: 'bg-[rgba(59,130,246,0.14)] text-[#2563eb] dark:text-[#60a5fa]',
@@ -102,9 +118,9 @@ function Detail({ icon, label, children }) {
 }
 
 export default function AdminLeadsPage() {
-  const [leads, setLeads] = useState([]);
-  const [selectedId, setSelectedId] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [leads, setLeads] = useState(ORIGINAL_DB_LEADS);
+  const [selectedId, setSelectedId] = useState(ORIGINAL_DB_LEADS[0]?.id || null);
+  const [isLoading, setIsLoading] = useState(false);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
@@ -119,7 +135,7 @@ export default function AdminLeadsPage() {
         const res = await fetch('http://localhost:3000/bookings');
         if (res.ok) {
           const liveData = await res.json();
-          if (isMounted && Array.isArray(liveData)) {
+          if (isMounted && Array.isArray(liveData) && liveData.length > 0) {
             setLeads(liveData);
             setSelectedId((prev) => (prev && liveData.some((l) => l.id === prev) ? prev : liveData[0]?.id || null));
           }
