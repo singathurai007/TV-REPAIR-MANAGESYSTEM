@@ -1,6 +1,52 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+function formatAgo(date: Date): string {
+    const diffMs = Date.now() - new Date(date).getTime();
+    const diffSec = Math.floor(diffMs / 1000);
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin} min ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr} hr ago`;
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 7) return `${diffDay} day${diffDay > 1 ? 's' : ''} ago`;
+    return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatBooking(b: any, shops?: any[]) {
+    const d = b.createdAt ? new Date(b.createdAt) : new Date();
+    const prefDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const prefTime = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+
+    // Try to match an approved shop for this area
+    const matchedShop = shops?.find((s) =>
+        Array.isArray(s.serviceAreas) &&
+        s.serviceAreas.some((area: string) => area.toLowerCase() === (b.area || '').toLowerCase()),
+    );
+
+    return {
+        id: b.id,
+        name: b.name,
+        fullName: b.name,
+        phone: b.phone,
+        mobile: b.phone,
+        brand: b.brand,
+        area: b.area,
+        serviceType: b.serviceType,
+        service: b.serviceType,
+        issue: b.issue || '',
+        status: b.status || 'New',
+        createdAt: b.createdAt,
+        ago: formatAgo(d),
+        prefDate,
+        prefTime,
+        shopId: matchedShop ? `s${matchedShop.id}` : 's1',
+        shopName: matchedShop?.shopName || 'Coimbatore TV Care',
+        shopPhone: matchedShop?.shopContactNumber || '9876543210',
+    };
+}
+
 @Injectable()
 export class BookingsService {
     constructor(private readonly prisma: PrismaService) { }
@@ -13,7 +59,7 @@ export class BookingsService {
         serviceType: string;
         issue?: string;
     }) {
-        return this.prisma.booking.create({
+        const created = await this.prisma.booking.create({
             data: {
                 name: data.name,
                 phone: data.phone,
@@ -23,26 +69,47 @@ export class BookingsService {
                 issue: data.issue || null,
             },
         });
+
+        const approvedShops = await this.prisma.shopProfile.findMany({
+            where: { isApproved: true },
+        }).catch(() => []);
+
+        return formatBooking(created, approvedShops);
     }
 
     async findOne(id: number) {
-        return this.prisma.booking.findUnique({
+        const booking = await this.prisma.booking.findUnique({
             where: { id },
         });
+        if (!booking) return null;
+
+        const approvedShops = await this.prisma.shopProfile.findMany({
+            where: { isApproved: true },
+        }).catch(() => []);
+
+        return formatBooking(booking, approvedShops);
     }
 
     async getAllBookings(filterArea?: string) {
+        let rawBookings: any[] = [];
         if (filterArea && filterArea.trim()) {
-            return this.prisma.booking.findMany({
+            rawBookings = await this.prisma.booking.findMany({
                 where: {
                     area: { equals: filterArea.trim(), mode: 'insensitive' },
                 },
                 orderBy: { createdAt: 'desc' },
             });
+        } else {
+            rawBookings = await this.prisma.booking.findMany({
+                orderBy: { createdAt: 'desc' },
+            });
         }
-        return this.prisma.booking.findMany({
-            orderBy: { createdAt: 'desc' },
-        });
+
+        const approvedShops = await this.prisma.shopProfile.findMany({
+            where: { isApproved: true },
+        }).catch(() => []);
+
+        return rawBookings.map((b) => formatBooking(b, approvedShops));
     }
 
     async getShopOwnerLeads(criteria: { userId?: number; email?: string }) {
@@ -166,15 +233,16 @@ export class BookingsService {
           orderBy: { createdAt: 'desc' },
         });
 
+        const formattedLeads = matchingLeads.map((b) => formatBooking(b, [shopProfile]));
+
         return {
           isApproved: true,
           status: 'APPROVED',
           shopName: shopProfile.shopName,
           serviceAreas,
           repairServices,
-          count: matchingLeads.length,
-          leads: matchingLeads,
+          count: formattedLeads.length,
+          leads: formattedLeads,
         };
     }
 }
-

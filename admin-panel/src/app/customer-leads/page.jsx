@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import Image from 'next/image';
 import ThemeSwitcher from '@/component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
@@ -28,14 +28,17 @@ const SHOPS = {
 };
 
 const INITIAL_LEADS = [
-  ['Rahul Kumar', '9876543210', 'Gandhipuram', 'Samsung', 'LED TV Repair', 'TV not turning ON, no display.', 'New', '2 min ago', 'Oct 28, 2026', '10:00 AM – 12:00 PM', 's1'],
-  ['Priya Sharma', '8765432109', 'RS Puram', 'LG', 'Smart TV Repair', 'Apps keep crashing and Wi-Fi drops.', 'Viewed', '5 min ago', 'Oct 28, 2026', '2:00 PM – 4:00 PM', 's2'],
-  ['Vikram Singh', '9988766554', 'Peelamedu', 'Sony', 'Display Replacement', 'Cracked screen after a fall.', 'Booked', '12 min ago', 'Oct 29, 2026', '11:00 AM – 1:00 PM', 's3'],
-  ['Sneha Patel', '9123456789', 'Singanallur', 'Mi / Xiaomi', 'Sound Issues', 'No sound from the speakers.', 'Pending', '18 min ago', 'Oct 29, 2026', '4:00 PM – 6:00 PM', 's1'],
-  ['Arun Prasad', '9012345678', 'Saibaba Colony', 'OnePlus', 'Power Issues', 'Red light blinks 6 times.', 'Pending', '25 min ago', 'Oct 30, 2026', '9:00 AM – 11:00 AM', 's2'],
-  ['Meena Kumari', '9894123456', 'Puliyakulam', 'Samsung', 'Motherboard Repair', '', 'New', '40 min ago', 'Oct 30, 2026', '10:00 AM – 12:00 PM', 's3'],
-  ['Vignesh S', '9715123456', 'Ramanathapuram', 'TCL', 'Wall Mounting', 'Need a 55 inch TV mounted on the wall.', 'Viewed', '1 hr ago', 'Oct 31, 2026', '3:00 PM – 5:00 PM', 's2'],
-  ['Divya Bharathi', '9988776655', 'Gandhipuram', 'Panasonic', 'LCD TV Repair', 'Vertical lines on the screen.', 'Booked', '2 hr ago', 'Nov 1, 2026', '12:00 PM – 2:00 PM', 's1'],
+  ['Divya Bharathi', '9988776655', 'Peelamedu', 'Panasonic', 'LED TV Repair', 'Dim display backlight, sound is working fine.', 'New', 'Just now', 'Nov 14, 2026', '10:00 AM – 12:00 PM', 's3'],
+  ['Arun Prasad', '9012345678', 'Saibaba Colony', 'OnePlus', 'Power Issues', 'TV powers off automatically after 10 minutes.', 'New', '5 min ago', 'Nov 14, 2026', '9:00 AM – 11:00 AM', 's2'],
+  ['Sneha Patel', '9123456789', 'Singanallur', 'Mi / Xiaomi', 'Sound Issues', 'No sound coming from built-in speakers.', 'Pending', '18 min ago', 'Nov 14, 2026', '4:00 PM – 6:00 PM', 's1'],
+  ['Vikram Singh', '9988766554', 'Peelamedu', 'Sony', 'LED TV Repair', 'Horizontal lines on display screen.', 'Booked', '25 min ago', 'Nov 14, 2026', '11:00 AM – 1:00 PM', 's3'],
+  ['Priya Sharma', '8765432109', 'RS Puram', 'LG', 'Smart TV Repair', 'Apps keep crashing and Wi-Fi drops.', 'Viewed', '1 hr ago', 'Nov 14, 2026', '2:00 PM – 4:00 PM', 's2'],
+  ['Rahul Kumar', '9876543210', 'Gandhipuram', 'Samsung', 'LED TV Repair', 'TV not turning ON, red power LED blinking.', 'Booked', '2 hr ago', 'Nov 14, 2026', '10:00 AM – 12:00 PM', 's1'],
+  ['arun', '9187784521', 'Town Hall', 'LG', 'TV Installation', 'Need wall mounting for 43 inch LG TV.', 'New', '1 day ago', 'Nov 13, 2026', '11:00 AM – 1:00 PM', 's1'],
+  ['Karthik', '9876543210', 'Gandhipuram', 'Samsung', 'LED TV Repair', 'Display flickering continuously.', 'Resolved', '3 days ago', 'Nov 11, 2026', '12:00 PM – 2:00 PM', 's1'],
+  ['sam', '7505783057', 'Gandhipuram', 'LG', 'LED TV Repair', 'Half screen black.', 'Resolved', '5 days ago', 'Nov 09, 2026', '3:00 PM – 5:00 PM', 's1'],
+  ['kumar', '7865776776', 'Ukkadam', 'Intex', 'LED TV Repair', 'No power, power board issue.', 'Resolved', '7 days ago', 'Nov 07, 2026', '1:00 PM – 3:00 PM', 's2'],
+  ['Arun Kumar', '9876543210', 'Gandhipuram', 'Samsung', 'TV Repair', 'General servicing and cleaning.', 'Resolved', '10 days ago', 'Nov 04, 2026', '10:00 AM – 12:00 PM', 's1'],
 ].map(([name, mobile, area, brand, service, issue, status, ago, prefDate, prefTime, shopId], i) => (
   { id: i + 1, name, mobile, area, brand, service, issue, status, ago, prefDate, prefTime, shopId }));
 
@@ -95,8 +98,33 @@ export default function AdminLeadsPage() {
   const [page, setPage] = useState(1);
   const detailRef = useRef(null);
 
-  const lead = leads.find((l) => l.id === selectedId) || leads[0];
-  const shop = SHOPS[lead.shopId];
+  // Fetch real database leads on mount and poll every 5 seconds so new leads appear in real-time
+  useEffect(() => {
+    let isMounted = true;
+    async function loadLiveLeads() {
+      try {
+        const res = await fetch('http://localhost:3000/bookings');
+        if (res.ok) {
+          const liveData = await res.json();
+          if (isMounted && Array.isArray(liveData) && liveData.length > 0) {
+            setLeads(liveData);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching live leads:', err);
+      }
+    }
+
+    loadLiveLeads();
+    const interval = setInterval(loadLiveLeads, 5000);
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
+  }, []);
+
+  const lead = leads.find((l) => l.id === selectedId) || leads[0] || {};
+  const shop = (lead && SHOPS[lead.shopId]) || SHOPS.s1;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

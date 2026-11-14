@@ -64,18 +64,16 @@ export class BookingsController {
     },
   })
   async createBooking(@Body() body: any) {
-    const {
-      name,
-      phone,
-      brand,
-      area,
-      serviceType,
-      issue,
-    } = body;
+    const name = (body.name || body.fullName || '').trim();
+    const phone = (body.phone || body.mobile || body.contact || '').trim();
+    const brand = (body.brand || body.tvBrand || '').trim();
+    const area = (body.area || body.location || '').trim();
+    const serviceType = (body.serviceType || body.service || body.serviceName || 'TV Repair').trim();
+    const issue = (body.issue || body.problem || body.description || '').trim() || null;
 
-    if (!name || !phone || !brand || !area || !serviceType) {
+    if (!name || !phone || !brand || !area) {
       throw new BadRequestException(
-        'Please fill all required booking fields',
+        'Please fill all required booking fields: name, phone, brand, and area',
       );
     }
 
