@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState, useEffect } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import ThemeSwitcher from '@/component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
@@ -53,21 +53,17 @@ const SHOPS = {
 };
 const SHOP_PAGE_SIZE = 5;
 
-// Original PostgreSQL Prisma Booking database records for Coimbatore
-const ORIGINAL_DB_LEADS = [
-  { id: 22, name: 'Naveen Raj', mobile: '9843210987', area: 'Peelamedu', brand: 'Sony', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Backlight not glowing, sound audible', status: 'New', ago: 'Just now', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's3' },
-  { id: 21, name: 'Divya Bharathi', mobile: '9988776655', area: 'Peelamedu', brand: 'Panasonic', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Dim display backlight, sound is working fine.', status: 'New', ago: '5 min ago', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's3' },
-  { id: 20, name: 'Arun Prasad', mobile: '9012345678', area: 'Saibaba Colony', brand: 'OnePlus', service: 'Power Issues', serviceType: 'Power Issues', issue: 'TV powers off automatically after 10 minutes.', status: 'New', ago: '15 min ago', prefDate: 'Nov 14, 2026', prefTime: '9:00 AM – 11:00 AM', shopId: 's2' },
-  { id: 19, name: 'Sneha Patel', mobile: '9123456789', area: 'Singanallur', brand: 'Mi / Xiaomi', service: 'Sound Issues', serviceType: 'Sound Issues', issue: 'No sound coming from built-in speakers.', status: 'Pending', ago: '25 min ago', prefDate: 'Nov 14, 2026', prefTime: '4:00 PM – 6:00 PM', shopId: 's1' },
-  { id: 18, name: 'Vikram Singh', mobile: '9988766554', area: 'Peelamedu', brand: 'Sony', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Horizontal lines on display screen.', status: 'Booked', ago: '40 min ago', prefDate: 'Nov 14, 2026', prefTime: '11:00 AM – 1:00 PM', shopId: 's3' },
-  { id: 17, name: 'Priya Sharma', mobile: '8765432109', area: 'RS Puram', brand: 'LG', service: 'Smart TV Repair', serviceType: 'Smart TV Repair', issue: 'Apps keep crashing and Wi-Fi drops.', status: 'Viewed', ago: '1 hr ago', prefDate: 'Nov 14, 2026', prefTime: '2:00 PM – 4:00 PM', shopId: 's2' },
-  { id: 16, name: 'Rahul Kumar', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'TV not turning ON, red power LED blinking.', status: 'Booked', ago: '2 hr ago', prefDate: 'Nov 14, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's1' },
-  { id: 15, name: 'arun', mobile: '9187784521', area: 'Town Hall', brand: 'LG', service: 'TV Installation', serviceType: 'TV Installation', issue: 'Need wall mounting for 43 inch LG TV.', status: 'New', ago: '1 day ago', prefDate: 'Nov 13, 2026', prefTime: '11:00 AM – 1:00 PM', shopId: 's1' },
-  { id: 14, name: 'Karthik', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Display flickering continuously.', status: 'Resolved', ago: '3 days ago', prefDate: 'Nov 11, 2026', prefTime: '12:00 PM – 2:00 PM', shopId: 's1' },
-  { id: 4, name: 'sam', mobile: '7505783057', area: 'Gandhipuram', brand: 'LG', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'Half screen black.', status: 'Resolved', ago: '5 days ago', prefDate: 'Nov 09, 2026', prefTime: '3:00 PM – 5:00 PM', shopId: 's1' },
-  { id: 2, name: 'kumar', mobile: '7865776776', area: 'Ukkadam', brand: 'Intex', service: 'LED TV Repair', serviceType: 'LED TV Repair', issue: 'No power, power board issue.', status: 'Resolved', ago: '7 days ago', prefDate: 'Nov 07, 2026', prefTime: '1:00 PM – 3:00 PM', shopId: 's2' },
-  { id: 1, name: 'Arun Kumar', mobile: '9876543210', area: 'Gandhipuram', brand: 'Samsung', service: 'TV Repair', serviceType: 'TV Repair', issue: 'General servicing and cleaning.', status: 'Resolved', ago: '10 days ago', prefDate: 'Nov 04, 2026', prefTime: '10:00 AM – 12:00 PM', shopId: 's1' },
-];
+const INITIAL_LEADS = [
+  ['Rahul Kumar', '9876543210', 'Gandhipuram', 'Samsung', 'LED TV Repair', 'TV not turning ON, no display.', 'New', '2 min ago', 'Oct 28, 2026', '10:00 AM – 12:00 PM', 's1'],
+  ['Priya Sharma', '8765432109', 'RS Puram', 'LG', 'Smart TV Repair', 'Apps keep crashing and Wi-Fi drops.', 'Viewed', '5 min ago', 'Oct 28, 2026', '2:00 PM – 4:00 PM', 's2'],
+  ['Vikram Singh', '9988766554', 'Peelamedu', 'Sony', 'Display Replacement', 'Cracked screen after a fall.', 'Booked', '12 min ago', 'Oct 29, 2026', '11:00 AM – 1:00 PM', 's3'],
+  ['Sneha Patel', '9123456789', 'Singanallur', 'Mi / Xiaomi', 'Sound Issues', 'No sound from the speakers.', 'Pending', '18 min ago', 'Oct 29, 2026', '4:00 PM – 6:00 PM', 's1'],
+  ['Arun Prasad', '9012345678', 'Saibaba Colony', 'OnePlus', 'Power Issues', 'Red light blinks 6 times.', 'Pending', '25 min ago', 'Oct 30, 2026', '9:00 AM – 11:00 AM', 's2'],
+  ['Meena Kumari', '9894123456', 'Puliyakulam', 'Samsung', 'Motherboard Repair', '', 'New', '40 min ago', 'Oct 30, 2026', '10:00 AM – 12:00 PM', 's3'],
+  ['Vignesh S', '9715123456', 'Ramanathapuram', 'TCL', 'Wall Mounting', 'Need a 55 inch TV mounted on the wall.', 'Viewed', '1 hr ago', 'Oct 31, 2026', '3:00 PM – 5:00 PM', 's2'],
+  ['Divya Bharathi', '9988776655', 'Gandhipuram', 'Panasonic', 'LCD TV Repair', 'Vertical lines on the screen.', 'Booked', '2 hr ago', 'Nov 1, 2026', '12:00 PM – 2:00 PM', 's1'],
+].map(([name, mobile, area, brand, service, issue, status, ago, prefDate, prefTime, shopId], i) => (
+  { id: i + 1, name, mobile, area, brand, service, issue, status, ago, prefDate, prefTime, shopId }));
 
 const STATUS_STYLE = {
   New: 'bg-[rgba(239,68,68,0.12)] text-[#dc2626] dark:text-[#f87171]',
@@ -79,7 +75,7 @@ const STATUS_STYLE = {
 const PAGE_SIZE = 5; // leads per page (left / right arrows)
 const STATUSES = ['New', 'Viewed', 'Booked', 'Pending', 'Resolved'];
 const TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
-const initials = (n) => (n || '').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
 function Avatar({ name, id, size = 'h-11 w-11' }) {
@@ -118,45 +114,16 @@ function Detail({ icon, label, children }) {
 }
 
 export default function AdminLeadsPage() {
-  const [leads, setLeads] = useState(ORIGINAL_DB_LEADS);
-  const [selectedId, setSelectedId] = useState(ORIGINAL_DB_LEADS[0]?.id || null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [leads, setLeads] = useState(INITIAL_LEADS);
+  const [selectedId, setSelectedId] = useState(INITIAL_LEADS[0].id);
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [page, setPage] = useState(1);
   const [shopPage, setShopPage] = useState(1);
   const detailRef = useRef(null);
 
-  // Fetch real original database leads on mount and poll every 5 seconds so new leads appear in real-time
-  useEffect(() => {
-    let isMounted = true;
-    async function loadLiveLeads() {
-      try {
-        const res = await fetch('http://localhost:3000/bookings');
-        if (res.ok) {
-          const liveData = await res.json();
-          if (isMounted && Array.isArray(liveData) && liveData.length > 0) {
-            setLeads(liveData);
-            setSelectedId((prev) => (prev && liveData.some((l) => l.id === prev) ? prev : liveData[0]?.id || null));
-          }
-        }
-      } catch (err) {
-        console.error('Error fetching live leads from Prisma database:', err);
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    }
-
-    loadLiveLeads();
-    const interval = setInterval(loadLiveLeads, 5000);
-    return () => {
-      isMounted = false;
-      clearInterval(interval);
-    };
-  }, []);
-
-  const lead = leads.find((l) => l.id === selectedId) || leads[0] || null;
-  const shop = (lead && SHOPS[lead.shopId]) || SHOPS.s1;
+  const lead = leads.find((l) => l.id === selectedId) || leads[0];
+  const shop = SHOPS[lead.shopId];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -204,10 +171,7 @@ export default function AdminLeadsPage() {
     }
   };
 
-  const resolve = () => {
-    if (!lead) return;
-    setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
-  };
+  const resolve = () => setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
 
   return (
     <div className="um-layout">
@@ -268,7 +232,7 @@ export default function AdminLeadsPage() {
                 </thead>
                 <tbody>
                   {pageShops.map((sh, i) => {
-                    const active = lead ? sh.id === lead.shopId : false;
+                    const active = sh.id === lead.shopId;
                     return (
                       <tr key={sh.id} onClick={() => openShop(sh.id)}
                         className={`border-b border-[color:var(--border)] text-sm transition-colors last:border-b-0 ${sh.leadCount ? 'cursor-pointer' : ''} ${active ? 'bg-[color:var(--accent-light)]' : 'hover:bg-[color:var(--bg-surface-2)]'}`}>
