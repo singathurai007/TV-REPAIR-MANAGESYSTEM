@@ -8,7 +8,11 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: false,
-  turbopack: {
+  // Turbopack disabled for Windows compatibility
+
+  partialPrefetching: true,
+  reactCompiler: false,
+
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
