@@ -3,8 +3,10 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
+import MobileTopBar from '@/app/component/MobileTopBar';
+
 // Overview dashboard. User management is NOT here (it has its own page).
-// Styles: `dash-*` + shared `um-*` / `sb-*` classes in app/globals.css (see globals-dashboard.css).
+// Styles: `dash-*` + shared `um-*` / `sb-*` / `mtb-*` / `bn-*` classes in app/globals.css.
 // All numbers below are demo data: replace `getDashboardData()` with your API call.
 
 /* ------------------------------------------------------------------ */
@@ -197,18 +199,22 @@ export default function AdminDashboardPage() {
   const k = data.kpis;
 
   return (
-    <div className="um-layout ">
+    <div className="um-layout">
       <Sidebar active="dashboard" />
+
+      {/* mobile only: [burger] [logo + title] [theme toggle] (hidden from 768px up) */}
+      <MobileTopBar logo='youtube.png' title='tv-repair' />
+
       <main className="um-main">
         <div className="um-container overflow-hidden">
 
           {/* ---------- header ---------- */}
           <header className="um-card um-header">
             <div>
-              <h1 className="dash-title">Admin <span className='auth-highlight-text'>Dashboard</span> </h1>
+              <h1 className="dash-title">Admin <span className="auth-highlight-text">Dashboard</span></h1>
               <p className="dash-subtitle">Platform overview: customers, mechanics, bookings and activity.</p>
             </div>
-            
+
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="dash-seg" role="group" aria-label="Time range">
                 {RANGES.map((r) => (
@@ -216,12 +222,11 @@ export default function AdminDashboardPage() {
                     aria-pressed={range === r.key} onClick={() => setRange(r.key)}>
                     {r.label}
                   </button>
-                  
                 ))}
               </div>
-                  <ThemeSwitcher/>
+              {/* on mobile this one is hidden by CSS: the top bar has its own toggle */}
+              <ThemeSwitcher />
             </div>
-            
           </header>
 
           {/* ---------- KPI cards ---------- */}
@@ -318,6 +323,8 @@ export default function AdminDashboardPage() {
 
         </div>
       </main>
+
+      {/* mobile only: floating bottom tab bar (hidden from 768px up) */}
     </div>
   );
 }

@@ -3,7 +3,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
+import MobileTopBar from '@/app/component/MobileTopBar';
+import Image from 'next/image';
 
+// Your TV logo (file inside the /public folder) and the app name shown in the mobile top bar.
+// Use the same image + title as your sidebar header.
+const TV_LOGO = '/logo.png';
+const APP_TITLE = 'TV Repair';
 
 // Comprehensive mock data tailored for Customer, Mechanic, and Admin roles
 const INITIAL_USERS = [
@@ -356,6 +362,10 @@ export default function AdminUserManagement() {
 
     <div className="um-layout">
       <Sidebar active="users" />
+
+      {/* mobile only: [burger] [TV logo + title] [theme toggle] (hidden from 768px up) */}
+      <MobileTopBar logo='youtube.png' title='tv-repair' />
+
       <main className="um-main">
       {/* Toast Notification */}
       {toast && (
@@ -417,6 +427,7 @@ export default function AdminUserManagement() {
               </svg>
               <span>Add New User</span>
             </button>
+            {/* on mobile this one is hidden by CSS: the top bar has its own toggle */}
            <div className="auth-toggle-slot ml-2 pr-2"><ThemeSwitcher /></div>
           </div>
         </div>
@@ -1319,6 +1330,8 @@ export default function AdminUserManagement() {
         </div>
       )}
       </main>
+
+      {/* mobile only: floating bottom tab bar (hidden from 768px up) */}
     </div>
   );
 }

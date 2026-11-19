@@ -588,13 +588,13 @@ export default function ProfileSetupPage() {
 
                                 {/* ============ STEP 2 — Services & areas ============ */}
                                 {step === 2 && (
-                                    <div className="flex flex-col gap-6">
+                                    <div className="flex flex-col gap-6 h-90">
                                         {/* Repair services */}
-                                        <div className="auth-input-group gap-2">
+                                        <div className="auth-input-group">
                                             <div className="auth-input-label">
                                                 <span className="inline-flex items-center gap-2">
                                                     <span className="text-[color:var(--text-hint)]"><Icon name="tv" /></span>
-                                                    Repair services
+                                                    Repair service
                                                 </span>
                                                 <span className="text-[0.75rem] font-medium text-[color:var(--text-muted)]">
                                                     {selectedServices.length} selected
@@ -613,7 +613,7 @@ export default function ProfileSetupPage() {
                                         </div>
 
                                         {/* Service areas */}
-                                        <div className="auth-input-group gap-2">
+                                        <div className="auth-input-group">
                                             <div className="auth-input-label">
                                                 <span className="inline-flex items-center gap-2">
                                                     <span className="text-[color:var(--text-hint)]"><Icon name="pin" /></span>
@@ -639,7 +639,7 @@ export default function ProfileSetupPage() {
 
                                 {/* ============ STEP 3 — Working hours ============ */}
                                 {step === 3 && (
-                                    <div>
+                                    <div className="h-90">
                                         <div className="mb-3 flex items-center gap-2 text-[0.75rem] leading-[1.6] text-[color:var(--text-muted)]">
                                             <span className="h-[7px] w-[7px] shrink-0 rounded-full bg-[#10b981]" />
                                             Switch a day ON to set its hours. Days that are OFF are marked as closed.
@@ -718,10 +718,10 @@ export default function ProfileSetupPage() {
                         <div className="mt-5">
                             {success && (
                                 <div
-                                    className="mb-4 flex items-start gap-3 rounded-xl border border-[#a7f3d0] bg-[#ecfdf5] px-4 py-[0.85rem] text-[0.875rem] font-medium text-[#065f46] animate-[auth-fade-in_0.3s_ease]"
+                                    className="mb-3 flex items-start gap-3 rounded-xl border border-[#a7f3d0] bg-[#ecfdf5] px-4 py-[0.85rem] text-[0.875rem] font-medium text-[#065f46] animate-[auth-fade-in_0.3s_ease]"
                                     role="status"
                                 >
-                                    <svg className="mt-[2px] shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                                    <svg className="mt-[1px] shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                         <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                                         <polyline points="22 4 12 14.01 9 11.01" />
                                     </svg>
@@ -753,17 +753,18 @@ export default function ProfileSetupPage() {
                                         <span>Back</span>
                                     </button>
                                 )}
-
-                                <button
+                                 
+                                  <button
                                     type="submit"
                                     className="auth-submit-btn wz-btn-animated w-auto rounded-xl px-7 max-[480px]:w-full"
                                 >
-                                    <span>{step === steps.length ? "Save shop profile" : "Continue"}</span>
+                                    <span>{step === steps.length ?<Link href='/admin-aces'>"Save shop profile"</Link> : "Continue"}</span>
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                                         <line x1="5" y1="12" x2="19" y2="12" />
                                         <polyline points="12 5 19 12 12 19" />
                                     </svg>
                                 </button>
+                                 
                             </div>
                         </div>
                     </form>

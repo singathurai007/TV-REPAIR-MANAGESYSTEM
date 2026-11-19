@@ -1,0 +1,56 @@
+[
+  {
+    "id": "free",
+    "name": "Free Plan",
+    "tagline": "Get started with basic features",
+    "price": 0,
+    "leads": "5",
+    "unit": "per month",
+    "features": [
+      "Shop Profile",
+      "Basic Support",
+      "View Limited Leads"
+    ],
+    "active": true,
+    "popular": false,
+    "icon": "crown",
+    "tone": "slate",
+    "sortOrder": 1
+  },
+  {
+    "id": "pro",
+    "name": "Professional Plan",
+    "tagline": "Grow your business",
+    "price": 499,
+    "leads": "100",
+    "unit": "per month",
+    "features": [
+      "All Free Features",
+      "Priority Support",
+      "Advanced Analytics"
+    ],
+    "active": true,
+    "popular": true,
+    "icon": "crown",
+    "tone": "red",
+    "sortOrder": 2
+  },
+  {
+    "id": "business",
+    "name": "Business Plan",
+    "tagline": "For high performing mechanics",
+    "price": 999,
+    "leads": "Unlimited",
+    "unit": "Leads",
+    "features": [
+      "All Features",
+      "Dedicated Support",
+      "Premium Features"
+    ],
+    "active": true,
+    "popular": false,
+    "icon": "diamond",
+    "tone": "blue",
+    "sortOrder": 3
+  }
+]
