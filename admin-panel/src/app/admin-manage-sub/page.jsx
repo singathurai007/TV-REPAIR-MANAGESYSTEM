@@ -257,9 +257,9 @@ export default function ManageSubscriptionPage() {
                       {p.features.map((f) => <li key={f}><Icon size={13}>{ICONS.check}</Icon>{f}</li>)}
                     </ul>
                     <div data-label="Status">
-                      <span className="as-status" data-on={p.active}><i />{p.active ? 'Active' : 'Inactive'}</span>
+                      <span className="as-status " data-on={p.active}><i />{p.active ? 'Active' : 'Inactive'}</span>
                     </div>
-                    <div className="as-actions">
+                    <div className="as-actions ">
                       <button type="button" className="as-btn" onClick={(e) => { e.stopPropagation(); openEdit(p); }}><Icon size={15}>{ICONS.edit}</Icon></button>
                       <button type="button" className="as-btn" onClick={(e) => { e.stopPropagation(); setShopPlan(p.id); document.getElementById('as-shops')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}>
                         <Icon size={15}>{ICONS.eye}</Icon>

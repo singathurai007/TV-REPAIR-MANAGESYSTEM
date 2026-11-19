@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import ThemeSwitcher from "../../component/theme-toggle";
 import Link from "next/link";
+
 // Styles: Tailwind utilities + the shared auth-* classes already in your globals.css
 // (same classes the login page uses, so fonts and sizes match the login page).
 
@@ -386,7 +387,6 @@ export default function ProfileSetupPage() {
 
     return (
         <div className="auth-page profile-setup-page">
-
             <div
                 className="auth-orb -left-[5%] -top-[10%] h-[580px] w-[580px] bg-[radial-gradient(circle,rgba(220,38,38,0.12)_0%,rgba(99,102,241,0.08)_50%,transparent_70%)] animate-[auth-float-orb_14s_ease-in-out_infinite_alternate]"
                 aria-hidden="true"
@@ -417,7 +417,7 @@ export default function ProfileSetupPage() {
                 {/* ── Two equal panels ── */}
                 <div className="auth-card min-h-[660px] max-w-[1040px] grid-cols-[1.05fr_1.15fr] animate-[auth-fade-in_0.4s_ease-out] max-[700px]:min-h-0 max-[700px]:max-w-[520px] max-[700px]:grid-cols-1 max-[520px]:rounded-[20px]">
                     <div className="auth-toggle-slot"><ThemeSwitcher /></div>
-
+   
                     {/* ── LEFT panel (unchanged) ── */}
                     <aside className="auth-brand-side max-[700px]:hidden">
                         <div className="auth-brand-glow" aria-hidden="true" />
