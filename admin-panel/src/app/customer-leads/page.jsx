@@ -65,7 +65,7 @@ function StatusPill({ status }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>{status}</span>;
 }
 
- Small decorative trend line inside each stat card */
+/* Small decorative trend line inside each stat card */
 function Spark({ color, seed }) {
   const pts = Array.from({ length: 12 }, (_, i) => 22 - (Math.sin((i + seed) * 0.9) * 4 + i * 0.9));
   const d = pts.map((y, i) => `${i ? 'L' : 'M'}${(i * 100) / 11},${y.toFixed(1)}`).join(' ');

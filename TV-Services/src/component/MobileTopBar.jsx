@@ -17,7 +17,6 @@ export default function MobileTopBar({ logo = '/youtube.png', title = 'TV Repair
         <img src={logo} alt="" className="mtb-logo" />
         <span className="mtb-title">{title}</span>
       </div>
-
       <div className="mtb-toggle">
         <ThemeSwitcher />
       </div>
