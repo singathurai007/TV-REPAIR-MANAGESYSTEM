@@ -430,6 +430,7 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync({
       sub: user.id,
       email: user.email,
+      role: user.role || 'USER',
     });
 
     return {
@@ -438,6 +439,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        role: user.role || 'USER',
       },
     };
   }
@@ -552,6 +554,7 @@ export class AuthService {
     const accessToken = await this.jwtService.signAsync({
       sub: user.id,
       email: user.email,
+      role: user.role || 'USER',
     });
 
     return {
@@ -560,6 +563,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        role: user.role || 'USER',
       },
     };
   }

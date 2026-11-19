@@ -34,9 +34,16 @@ async function bootstrap() {
 
   const config = new DocumentBuilder()
     .setTitle('TV Repair & Lead Gen API')
-    .setDescription('TV Repair Booking, Shop Profile & Admin Management APIs')
-    .setVersion('1.0')
+    .setDescription(
+      'Complete Backend API for TV Repair Lead Generation, Shop Onboarding, Role-Based Access Control, Razorpay Payments, and Subscriptions',
+    )
+    .setVersion('2.0')
     .addBearerAuth()
+    .addTag('Auth', 'User Authentication, OTP Verification, and Google OAuth')
+    .addTag('Bookings', 'Customer Repair Leads and Geo-matched Bookings')
+    .addTag('ShopProfile', 'Mechanic Profiles and Admin Verification')
+    .addTag('Payments', 'Razorpay Order Creation, Verification, and Webhooks')
+    .addTag('Subscriptions', 'Shop Owner Subscription Plans and Paywall Status')
     .build();
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api', app, document);

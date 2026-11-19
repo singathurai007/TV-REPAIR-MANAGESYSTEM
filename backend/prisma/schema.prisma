@@ -31,6 +31,7 @@ model User {
   emailOtps           EmailOtp[]
   passwordResetTokens PasswordResetToken[]
   shopProfile         ShopProfile?
+  subscriptions       Subscription[]
 }
 
 model EmailOtp {
@@ -75,3 +76,39 @@ model ShopProfile {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
+
+model SubscriptionPlan {
+  id            Int            @id @default(autoincrement())
+  name          String
+  description   String?
+  priceInRupees Int
+  durationDays  Int            @default(30)
+  maxAreas      Int?
+  leadLimit     Int?
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                 Int              @id @default(autoincrement())
+  userId             Int
+  planId             Int
+  status             String           @default("PENDING")
+  startDate          DateTime         @default(now())
+  endDate            DateTime
+  razorpayOrderId    String?
+  razorpayPaymentId  String?
+  razorpaySignature  String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  user User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([status])
+}
+

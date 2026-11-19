@@ -4,6 +4,7 @@ import { ShopProfileService } from './shop-profile.service.js';
 import { ShopProfileController } from './shop-profile.controller.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/roles/roles.guard.js';
 
 @Module({
   imports: [
@@ -14,7 +15,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard.js';
     }),
   ],
   controllers: [ShopProfileController],
-  providers: [ShopProfileService, JwtAuthGuard],
+  providers: [ShopProfileService, JwtAuthGuard, RolesGuard],
   exports: [ShopProfileService],
 })
 export class ShopProfileModule {}

@@ -64,6 +64,7 @@ export class BookingsController {
     },
   })
   async createBooking(@Body() body: any) {
+    console.log("👉 1. Controller-க்கு கோரிக்கை வந்துவிட்டது!", body.name);
     const name = (body.name || body.fullName || '').trim();
     const phone = (body.phone || body.mobile || body.contact || '').trim();
     const brand = (body.brand || body.tvBrand || '').trim();

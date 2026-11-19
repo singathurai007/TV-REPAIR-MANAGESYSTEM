@@ -59,7 +59,8 @@ export class BookingsService {
         serviceType: string;
         issue?: string;
     }) {
-        const created = await this.prisma.booking.create({
+       console.log("👉 2. Service இப்போது டேட்டாபேஸில் சேமிக்கப் போகிறது!");
+      const created = await this.prisma.booking.create({
             data: {
                 name: data.name,
                 phone: data.phone,
@@ -172,6 +173,7 @@ export class BookingsService {
         if (!shopProfile.isApproved) {
           return {
             isApproved: false,
+            hasActiveSubscription: false,
             status: 'PENDING_APPROVAL',
             shopName: shopProfile.shopName,
             message: 'Your shop profile is awaiting admin approval. Leads will be visible once approved.',
@@ -182,14 +184,67 @@ export class BookingsService {
           };
         }
 
-        // 2. Extract Location (Service Areas)
-        const serviceAreas: string[] = Array.isArray(shopProfile.serviceAreas)
+        // 2. Subscription Gate Check (Paywall)
+        // If user is ADMIN, bypass subscription gate
+        if (user.role !== 'ADMIN') {
+          const activeSub = await this.prisma.subscription.findFirst({
+            where: {
+              userId: user.id,
+              status: 'ACTIVE',
+              endDate: { gte: new Date() },
+            },
+            include: {
+              plan: true,
+            },
+            orderBy: { endDate: 'desc' },
+          });
+
+          if (!activeSub) {
+            const availablePlans = await this.prisma.subscriptionPlan.findMany({
+              where: { isActive: true },
+              orderBy: { priceInRupees: 'asc' },
+            }).catch(() => []);
+
+            return {
+              isApproved: true,
+              hasActiveSubscription: false,
+              status: 'SUBSCRIPTION_REQUIRED',
+              shopName: shopProfile.shopName,
+              message: 'Your shop profile is approved! Please subscribe to an active plan to unlock customer leads.',
+              serviceAreas: shopProfile.serviceAreas || [],
+              repairServices: shopProfile.repairServices || [],
+              count: 0,
+              leads: [],
+              availablePlans,
+            };
+          }
+        }
+
+        // Active subscription for shop owner (if present)
+        const activeSub = await this.prisma.subscription.findFirst({
+          where: {
+            userId: user.id,
+            status: 'ACTIVE',
+            endDate: { gte: new Date() },
+          },
+          include: { plan: true },
+          orderBy: { endDate: 'desc' },
+        });
+
+        // 3. Extract Location (Service Areas)
+        let serviceAreas: string[] = Array.isArray(shopProfile.serviceAreas)
           ? shopProfile.serviceAreas.filter((a: string) => typeof a === 'string' && a.trim().length > 0)
           : [];
+
+        // Apply plan maxAreas limit if configured
+        if (activeSub?.plan?.maxAreas && serviceAreas.length > activeSub.plan.maxAreas) {
+          serviceAreas = serviceAreas.slice(0, activeSub.plan.maxAreas);
+        }
 
         if (serviceAreas.length === 0) {
           return {
             isApproved: true,
+            hasActiveSubscription: true,
             status: 'NO_SERVICE_AREAS',
             shopName: shopProfile.shopName,
             message: 'No service areas selected. Please update your profile with the areas you cover.',
@@ -200,12 +255,12 @@ export class BookingsService {
           };
         }
 
-        // 3. Extract Service Types (Repair Services)
+        // 4. Extract Service Types (Repair Services)
         const repairServices: string[] = Array.isArray(shopProfile.repairServices)
           ? shopProfile.repairServices.filter((s: string) => typeof s === 'string' && s.trim().length > 0)
           : [];
 
-        // 4. Combined Matching Query: Location (Area) AND Service Type
+        // 5. Combined Matching Query: Location (Area) AND Service Type
         const whereConditions: any = {
           AND: [
             // Rule 1: Location Match (Area)
@@ -227,18 +282,32 @@ export class BookingsService {
           });
         }
 
-        // Query matched leads from database
+        // Query matched leads from database (enforce plan leadLimit if configured)
+        const leadLimit = activeSub?.plan?.leadLimit || undefined;
         const matchingLeads = await this.prisma.booking.findMany({
           where: whereConditions,
           orderBy: { createdAt: 'desc' },
+          take: leadLimit,
         });
 
         const formattedLeads = matchingLeads.map((b) => formatBooking(b, [shopProfile]));
 
+        const msRemaining = activeSub ? activeSub.endDate.getTime() - Date.now() : 0;
+        const daysRemaining = activeSub ? Math.max(1, Math.ceil(msRemaining / (24 * 60 * 60 * 1000))) : null;
+
         return {
           isApproved: true,
+          hasActiveSubscription: true,
           status: 'APPROVED',
           shopName: shopProfile.shopName,
+          subscription: activeSub ? {
+            planName: activeSub.plan.name,
+            price: activeSub.plan.priceInRupees,
+            daysRemaining,
+            expiresOn: activeSub.endDate,
+            maxAreas: activeSub.plan.maxAreas,
+            leadLimit: activeSub.plan.leadLimit,
+          } : null,
           serviceAreas,
           repairServices,
           count: formattedLeads.length,

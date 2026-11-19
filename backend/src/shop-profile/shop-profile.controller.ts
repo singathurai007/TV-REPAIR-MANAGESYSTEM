@@ -8,11 +8,15 @@ import {
   Body,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import { JwtService } from '@nestjs/jwt';
 import { ApiTags, ApiBody, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { ShopProfileService, ShopProfileDto } from './shop-profile.service.js';
+import { JwtAuthGuard } from '../auth/jwt-auth/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/roles/roles.guard.js';
+import { Roles } from '../auth/roles/roles.decorator.js';
 
 @ApiTags('ShopProfile')
 @Controller('shop-profile')
@@ -112,14 +116,20 @@ export class ShopProfileController {
     };
   }
 
-  // Admin Endpoints for Access Tick Permission
+  // Admin Endpoints for Access Tick Permission (Protected with RolesGuard: ADMIN Only)
   @Get('admin/overview')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: Get complete users, shop profiles and bookings overview' })
   async getAdminOverview() {
     return this.shopProfileService.getAdminOverview();
   }
 
   @Get('admin/all')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: Get all shop profiles with approval status' })
   async getAllShops() {
     const shops = await this.shopProfileService.getAllShopsForAdmin();
@@ -131,6 +141,9 @@ export class ShopProfileController {
   }
 
   @Patch('admin/:id/approval')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: Update shop approval access status' })
   @ApiBody({
     schema: {
@@ -160,6 +173,9 @@ export class ShopProfileController {
   }
 
   @Post('admin/:id/give-access')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: Give instant approval access to shop' })
   async giveAccess(
     @Param('id', ParseIntPipe) id: number,

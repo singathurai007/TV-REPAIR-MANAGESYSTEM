@@ -4,9 +4,17 @@ import { AppService } from './app.service.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ShopProfileModule } from './shop-profile/shop-profile.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module.js';
 
 @Module({
-  imports: [BookingsModule, AuthModule, ShopProfileModule],
+  imports: [
+    BookingsModule,
+    AuthModule,
+    ShopProfileModule,
+    PaymentsModule,
+    SubscriptionsModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
