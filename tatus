@@ -1,0 +1,16 @@
+* [33m20eb101[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;32mbackup-before-sync[m[33m)[m Updated-dashboard-UI
+[31m|[m *   [33m0b3c5b7[m[33m ([m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m Merge GitHub main with local changes
+[31m|[m [32m|[m[31m\[m  
+[31m|[m [32m|[m[31m/[m  
+[31m|[m[31m/[m[32m|[m   
+* [32m|[m [33mca26e4b[m Updated
+* [32m|[m [33m292d30b[m 'Updated-Profile-Setup'
+* [32m|[m   [33m47d2471[m Merge https://github.com/singathurai007/TV-REPAIR-MANAGESYSTEM
+[34m|[m[35m\[m [32m\[m  
+* [35m|[m [32m|[m [33m0ad8192[m 'update-profile-setup-page'
+[35m|[m [35m|[m * [33m5cacde5[m add api for admin pages
+[35m|[m [35m|[m[35m/[m  
+[35m|[m * [33me5bd676[m Fix: add all admin-panel files properly
+[35m|[m * [33mb192719[m add admin panel
+[35m|[m[35m/[m  
+* [33ma8bd33d[m add the admin access

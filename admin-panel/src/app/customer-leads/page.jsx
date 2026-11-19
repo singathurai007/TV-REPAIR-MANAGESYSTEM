@@ -1,9 +1,8 @@
 'use client';
 
-<<<<<<< admin-ui
 import React, { useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
-import ThemeSwitcher from '@/component/theme-toggle';
+
 import Sidebar from '@/app/component/Sidebar';
 // Customer leads: pick a lead on the left, see the ONE shop that received it on the right.
 // Everything below is DEMO data: replace SHOPS and INITIAL_LEADS with your API response
@@ -65,7 +64,7 @@ function StatusPill({ status }) {
     return <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>{status}</span>;
 }
 
-/* Small decorative trend line inside each stat card */
+ Small decorative trend line inside each stat card */
 function Spark({ color, seed }) {
     const pts = Array.from({ length: 12 }, (_, i) => 22 - (Math.sin((i + seed) * 0.9) * 4 + i * 0.9));
     const d = pts.map((y, i) => `${i ? 'L' : 'M'}${(i * 100) / 11},${y.toFixed(1)}`).join(' ');
@@ -130,21 +129,13 @@ export default function AdminLeadsPage() {
     };
 
     const resolve = () => setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
-=======
-import React, { useMemo, useState } from 'react';
-=======
-import React, { useMemo, useState, useEffect } from 'react';
->>>>>>> main
-    import ThemeSwitcher from '@/component/theme-toggle';
-    import Sidebar from '@/app/component/Sidebar';
-    const resolve = () => setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
 
     return (
         <div className="um-layout">
             <Sidebar active="leads" />
             <main className="um-main">
                 <div className="um-container">
-                    {/* Header */}
+                    { Header */}
                     <div className="um-card um-header">
                         <div className="flex items-center gap-2.5">
                             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--accent)] bg-[color:var(--accent-light)] text-[color:var(--accent)]">
@@ -158,7 +149,7 @@ import React, { useMemo, useState, useEffect } from 'react';
                         <ThemeSwitcher />
                     </div>
 
-                    {/* Stats */}
+                    { Stats */}
                     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
                         {stats.map((s, i) => (
                             <div key={s.label} className="um-card relative overflow-hidden p-4 pb-9 sm:p-5 sm:pb-10">
@@ -176,9 +167,9 @@ import React, { useMemo, useState, useEffect } from 'react';
                         ))}
                     </div>
 
-                    {/* Lead list + selected shop */}
+                    { Lead list + selected shop */}
                     <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
-                        {/* ===== Recent leads ===== */}
+                        { ===== Recent leads ===== */}
                         <section className="um-card flex flex-col p-4 sm:p-5" aria-label="Recent customer leads">
                             <div className="mb-3 flex items-center justify-between">
                                 <h2 className="text-base font-bold text-[color:var(--text-primary)]">Recent Customer Leads</h2>
@@ -224,7 +215,7 @@ import React, { useMemo, useState, useEffect } from 'react';
                                 {filtered.length === 0 && <li className="py-10 text-center text-sm text-[color:var(--text-muted)]">No leads match your filters.</li>}
                             </ul>
 
-                            {/* Pagination: left / right arrows */}
+                            { Pagination: left / right arrows */}
                             <nav className="mt-3 flex items-center justify-between gap-3 border-t border-[color:var(--border)] pt-3" aria-label="Leads pagination">
                                 <span className="text-xs text-[color:var(--text-muted)]">
                                     {filtered.length ? `${start + 1}–${start + pageLeads.length} of ${filtered.length}` : '0 of 0'}
@@ -243,10 +234,10 @@ import React, { useMemo, useState, useEffect } from 'react';
                             </nav>
                         </section>
 
-                        {/* ===== Selected lead's shop ===== */}
+                        { ===== Selected lead's shop ===== */}
                         <div ref={detailRef} className="flex min-w-0 scroll-mt-20 flex-col gap-5">
                             <section className="um-card overflow-hidden" aria-label="Shop details">
-                                {/* red header */}
+                                { red header */}
                                 <div className="flex flex-wrap items-center justify-between gap-3 bg-[linear-gradient(135deg,#dc2626_0%,#b91c1c_100%)] px-4 py-3.5 text-white sm:px-5">
                                     <div className="flex min-w-0 items-center gap-3">
                                         <svg className="shrink-0" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><path d="M3 10h18l-2-7H5l-2 7Z" /><path d="M5 10v11h14V10" /><path d="M9 21v-7h6v7" /></svg>
@@ -297,7 +288,7 @@ import React, { useMemo, useState, useEffect } from 'react';
                                 </div>
                             </section>
 
-                            {/* Customer lead details for the chosen lead */}
+                            { Customer lead details for the chosen lead */}
                             <section className="um-card flex flex-1 flex-col p-4 sm:p-5" aria-label="Customer lead details">
                                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                                     <h2 className="flex items-center gap-2 text-base font-bold text-[color:var(--text-primary)]">
@@ -331,241 +322,243 @@ import React, { useMemo, useState, useEffect } from 'react';
             </main>
         </div>
     );
-    import React, { useMemo, useState } from 'react';
-    import ThemeSwitcher from '@/component/theme-toggle';
-    import Sidebar from '@/app/component/Sidebar';
-    // Customer leads table. All rows are DEMO data: replace `LEADS` with your API response.
-    // Styles: shared `um-*` classes + `sb-*` sidebar classes in app/globals.css (no new CSS needed).
 
-    const LEADS = [
-        ['Arun Kumar', '9876543210', 'Samsung', 'Gandhipuram', 'LED TV Repair', 'Screen flickers after 10 minutes'],
-        ['Priya Lakshmi', '9845012345', 'LG', 'RS Puram', 'Smart TV Repair', 'Apps keep crashing and Wi-Fi drops'],
-        ['Karthik Raja', '9786123456', 'Sony', 'Peelamedu', 'Display Replacement', 'Cracked screen after a fall'],
-        ['Divya Bharathi', '9988776655', 'Mi / Xiaomi', 'Singanallur', 'Sound Issues', 'No sound from speakers'],
-        ['Suresh Babu', '9677012345', 'OnePlus', 'Saibaba Colony', 'Power Issues', 'TV does not switch on'],
-        ['Meena Kumari', '9894123456', 'Samsung', 'Puliyakulam', 'Motherboard Repair', ''],
-        ['Vignesh S', '9715123456', 'TCL', 'Ramanathapuram', 'Wall Mounting', 'Need a 55 inch TV mounted on the wall'],
-        ['Anitha R', '9600123456', 'Panasonic', 'Gandhipuram', 'LCD TV Repair', 'Vertical lines on the screen'],
-        ['Mohan Raj', '9842123456', 'LG', 'Peelamedu', 'OLED TV Repair', 'Dark patches in the corners'],
-        ['Lakshmi Devi', '9751123456', 'Vu', 'RS Puram', 'Installation & Setup', 'New TV, need setup and a soundbar connection'],
-        ['Naveen Kumar', '9655443322', 'Sony', 'Singanallur', 'Power Issues', 'Red light blinks 6 times'],
-        ['Revathi M', '9442123456', 'Samsung', 'Saibaba Colony', 'Sound Issues', 'Sound is crackling at high volume'],
-        ['Prakash J', '9003123456', 'Other', 'Other areas', 'LED TV Repair', ''],
-        ['Sangeetha K', '9363123456', 'LG', 'Puliyakulam', 'Display Replacement', 'Backlight is dim'],
-        ['Dinesh Kumar', '9524123456', 'Mi / Xiaomi', 'Ramanathapuram', 'Smart TV Repair', 'Remote not pairing'],
-        ['Gayathri S', '9655123456', 'Samsung', 'Gandhipuram', 'Motherboard Repair', 'Turns off by itself'],
-        ['Rajesh Kannan', '9789123456', 'TCL', 'RS Puram', 'LCD TV Repair', 'Half of the screen is black'],
-        ['Kavitha P', '9566123456', 'Sony', 'Peelamedu', 'Sound Issues', ''],
-    ].map(([fullName, mobile, brand, area, service, issue], i) => ({ id: i + 1, fullName, mobile, brand, area, service, issue }));
 
-    const PAGE_SIZE = 8;
-    const initials = (n) => (n || '').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
-    const AVATAR_TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
+import Sidebar from '@/app/component/Sidebar';
+// Customer leads table. All rows are DEMO data: replace `LEADS` with your API response.
+// Styles: shared `um-*` classes + `sb-*` sidebar classes in app/globals.css (no new CSS needed).
 
-    export default function AdminLeadsPage() {
-        const [leads, setLeads] = useState([]);
-        const [isLoading, setIsLoading] = useState(true);
-        const [query, setQuery] = useState('');
-        const [brand, setBrand] = useState('');
-        const [area, setArea] = useState('');
-        const [service, setService] = useState('');
-        const [page, setPage] = useState(1);
-        const [selected, setSelected] = useState(null);
+const LEADS = [
+    ['Arun Kumar', '9876543210', 'Samsung', 'Gandhipuram', 'LED TV Repair', 'Screen flickers after 10 minutes'],
+    ['Priya Lakshmi', '9845012345', 'LG', 'RS Puram', 'Smart TV Repair', 'Apps keep crashing and Wi-Fi drops'],
+    ['Karthik Raja', '9786123456', 'Sony', 'Peelamedu', 'Display Replacement', 'Cracked screen after a fall'],
+    ['Divya Bharathi', '9988776655', 'Mi / Xiaomi', 'Singanallur', 'Sound Issues', 'No sound from speakers'],
+    ['Suresh Babu', '9677012345', 'OnePlus', 'Saibaba Colony', 'Power Issues', 'TV does not switch on'],
+    ['Meena Kumari', '9894123456', 'Samsung', 'Puliyakulam', 'Motherboard Repair', ''],
+    ['Vignesh S', '9715123456', 'TCL', 'Ramanathapuram', 'Wall Mounting', 'Need a 55 inch TV mounted on the wall'],
+    ['Anitha R', '9600123456', 'Panasonic', 'Gandhipuram', 'LCD TV Repair', 'Vertical lines on the screen'],
+    ['Mohan Raj', '9842123456', 'LG', 'Peelamedu', 'OLED TV Repair', 'Dark patches in the corners'],
+    ['Lakshmi Devi', '9751123456', 'Vu', 'RS Puram', 'Installation & Setup', 'New TV, need setup and a soundbar connection'],
+    ['Naveen Kumar', '9655443322', 'Sony', 'Singanallur', 'Power Issues', 'Red light blinks 6 times'],
+    ['Revathi M', '9442123456', 'Samsung', 'Saibaba Colony', 'Sound Issues', 'Sound is crackling at high volume'],
+    ['Prakash J', '9003123456', 'Other', 'Other areas', 'LED TV Repair', ''],
+    ['Sangeetha K', '9363123456', 'LG', 'Puliyakulam', 'Display Replacement', 'Backlight is dim'],
+    ['Dinesh Kumar', '9524123456', 'Mi / Xiaomi', 'Ramanathapuram', 'Smart TV Repair', 'Remote not pairing'],
+    ['Gayathri S', '9655123456', 'Samsung', 'Gandhipuram', 'Motherboard Repair', 'Turns off by itself'],
+    ['Rajesh Kannan', '9789123456', 'TCL', 'RS Puram', 'LCD TV Repair', 'Half of the screen is black'],
+    ['Kavitha P', '9566123456', 'Sony', 'Peelamedu', 'Sound Issues', ''],
+].map(([fullName, mobile, brand, area, service, issue], i) => ({ id: i + 1, fullName, mobile, brand, area, service, issue }));
 
-        useEffect(() => {
-            async function fetchLeads() {
-                try {
-                    setIsLoading(true);
-                    const res = await fetch('http://localhost:3000/bookings');
-                    if (res.ok) {
-                        const data = await res.json();
-                        const formatted = (data || []).map((b, index) => ({
-                            id: b.id ?? (index + 1),
-                            fullName: b.name || 'Anonymous Customer',
-                            mobile: b.phone || '—',
-                            brand: b.brand || 'Other',
-                            area: b.area || 'Coimbatore',
-                            service: b.serviceType || 'TV Repair',
-                            issue: b.issue || '',
-                        }));
-                        setLeads(formatted);
-                    }
-                } catch (err) {
-                    console.error('Failed to load leads from backend:', err);
-                } finally {
-                    setIsLoading(false);
+const PAGE_SIZE = 8;
+const initials = (n) => (n || '').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+
+const AVATAR_TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
+
+export default function AdminLeadsPage() {
+    const [leads, setLeads] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [query, setQuery] = useState('');
+    const [brand, setBrand] = useState('');
+    const [area, setArea] = useState('');
+    const [service, setService] = useState('');
+    const [page, setPage] = useState(1);
+    const [selected, setSelected] = useState(null);
+
+    useEffect(() => {
+        async function fetchLeads() {
+            try {
+                setIsLoading(true);
+                const res = await fetch('http://localhost:3000/bookings');
+                if (res.ok) {
+                    const data = await res.json();
+                    const formatted = (data || []).map((b, index) => ({
+                        id: b.id ?? (index + 1),
+                        fullName: b.name || 'Anonymous Customer',
+                        mobile: b.phone || '—',
+                        brand: b.brand || 'Other',
+                        area: b.area || 'Coimbatore',
+                        service: b.serviceType || 'TV Repair',
+                        issue: b.issue || '',
+                    }));
+                    setLeads(formatted);
                 }
+            } catch (err) {
+                console.error('Failed to load leads from backend:', err);
+            } finally {
+                setIsLoading(false);
             }
-            fetchLeads();
-        }, []);
+        }
+        fetchLeads();
+    }, []);
 
-        const uniq = (key) => [...new Set(leads.map((l) => l[key]).filter(Boolean))].sort();
+    const uniq = (key) => [...new Set(leads.map((l) => l[key]).filter(Boolean))].sort();
 
-        const filtered = useMemo(() => {
-            const q = query.trim().toLowerCase();
-            return leads.filter((l) =>
-                (!brand || l.brand === brand) && (!area || l.area === area) && (!service || l.service === service) &&
-                (!q || l.fullName.toLowerCase().includes(q) || l.mobile.includes(q) || (l.issue && l.issue.toLowerCase().includes(q))));
-        }, [leads, query, brand, area, service]);
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        return leads.filter((l) =>
+            (!brand || l.brand === brand) && (!area || l.area === area) && (!service || l.service === service) &&
+            (!q || l.fullName.toLowerCase().includes(q) || l.mobile.includes(q) || (l.issue && l.issue.toLowerCase().includes(q))));
+    }, [leads, query, brand, area, service]);
 
-        const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-        const current = Math.min(page, pages);
-        const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-        const hasFilter = query || brand || area || service;
-        const reset = (setter) => (e) => { setter(e.target.value); setPage(1); };
-        const clear = () => { setQuery(''); setBrand(''); setArea(''); setService(''); setPage(1); };
+    const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    const current = Math.min(page, pages);
+    const rows = filtered.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+    const hasFilter = query || brand || area || service;
+    const reset = (setter) => (e) => { setter(e.target.value); setPage(1); };
+    const clear = () => { setQuery(''); setBrand(''); setArea(''); setService(''); setPage(1); };
 
-        const filterSelect = (label, value, setter, options) => (
-            <div>
-                <label className="um-label um-label-caps">{label}</label>
-                <select value={value} onChange={reset(setter)} className="um-input um-input-sm cursor-pointer">
-                    <option value="">All</option>
-                    {options.map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-            </div>
-        );
+    const filterSelect = (label, value, setter, options) => (
+        <div>
+            <label className="um-label um-label-caps">{label}</label>
+            <select value={value} onChange={reset(setter)} className="um-input um-input-sm cursor-pointer">
+                <option value="">All</option>
+                {options.map((o) => <option key={o} value={o}>{o}</option>)}
+            </select>
+        </div>
+    );
 
-        return (
-            <div className="um-layout">
-                <Sidebar active="leads" />
-                <main className="um-main">
-                    <div className="um-container">
-                        {/* Header */}
-                        <div className="um-card um-header">
-                            <div className="flex items-center gap-2.5">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--accent)] bg-[color:var(--accent-light)] text-[color:var(--accent)]">
-                                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
-                                </div>
+    return (
+        <div className="um-layout">
+            <Sidebar active="leads" />
+            <main className="um-main">
+                <div className="um-container">
+                    { Header */}
+                    <div className="um-card um-header">
+                        <div className="flex items-center gap-2.5">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--accent)] bg-[color:var(--accent-light)] text-[color:var(--accent)]">
+                                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></svg>
+                            </div>
+                            <div>
+                                <h1 className="dash-title">Customer <span className='auth-highlight-text'>Leads</span></h1>
+                                <p className="text-xs text-[color:var(--text-muted)]">Customer details submitted from the booking form</p>
+                            </div>
+                        </div>
+                        <ThemeSwitcher />
+                    </div>
+
+                    { Stats */}
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                        {[
+                            ['Total customers', leads.length, 'All submitted leads'],
+                            ['Areas covered', uniq('area').length, 'In Coimbatore'],
+                            ['TV brands', uniq('brand').length, 'Reported by customers'],
+                            ['Service types', uniq('service').length, 'Requested'],
+                        ].map(([label, value, hint]) => (
+                            <div key={label} className="um-card um-stat">
                                 <div>
-                                    <h1 className="dash-title">Customer <span className='auth-highlight-text'>Leads</span></h1>
-                                    <p className="text-xs text-[color:var(--text-muted)]">Customer details submitted from the booking form</p>
+                                    <p className="text-xs font-medium uppercase tracking-wider text-[color:var(--text-muted)]">{label}</p>
+                                    <h3 className="mt-1 text-2xl font-bold text-[color:var(--text-primary)]">{value}</h3>
+                                    <p className="mt-0.5 text-xs text-[color:var(--text-hint)]">{hint}</p>
                                 </div>
                             </div>
-                            <ThemeSwitcher />
-                        </div>
+                        ))}
+                    </div>
 
-                        {/* Stats */}
-                        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                            {[
-                                ['Total customers', leads.length, 'All submitted leads'],
-                                ['Areas covered', uniq('area').length, 'In Coimbatore'],
-                                ['TV brands', uniq('brand').length, 'Reported by customers'],
-                                ['Service types', uniq('service').length, 'Requested'],
-                            ].map(([label, value, hint]) => (
-                                <div key={label} className="um-card um-stat">
-                                    <div>
-                                        <p className="text-xs font-medium uppercase tracking-wider text-[color:var(--text-muted)]">{label}</p>
-                                        <h3 className="mt-1 text-2xl font-bold text-[color:var(--text-primary)]">{value}</h3>
-                                        <p className="mt-0.5 text-xs text-[color:var(--text-hint)]">{hint}</p>
-                                    </div>
-                                </div>
-                            ))}
+                    { Filters */}
+                    <div className="um-card space-y-4 p-4 sm:p-5">
+                        <div className="relative">
+                            <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text-hint)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
+                            <input value={query} onChange={reset(setQuery)} placeholder="Search by name, mobile or issue" className="um-input um-input-sm !pl-10" aria-label="Search leads" />
                         </div>
-
-                        {/* Filters */}
-                        <div className="um-card space-y-4 p-4 sm:p-5">
-                            <div className="relative">
-                                <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[color:var(--text-hint)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></svg>
-                                <input value={query} onChange={reset(setQuery)} placeholder="Search by name, mobile or issue" className="um-input um-input-sm !pl-10" aria-label="Search leads" />
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            {filterSelect('TV Brand', brand, setBrand, uniq('brand'))}
+                            {filterSelect('Area', area, setArea, uniq('area'))}
+                            {filterSelect('Service Type', service, setService, uniq('service'))}
+                        </div>
+                        {hasFilter && (
+                            <div className="flex items-center justify-between text-xs text-[color:var(--text-muted)]">
+                                <span>{filtered.length} result{filtered.length === 1 ? '' : 's'}</span>
+                                <button type="button" onClick={clear} className="um-btn-ghost !px-3 !py-1">Clear filters</button>
                             </div>
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                {filterSelect('TV Brand', brand, setBrand, uniq('brand'))}
-                                {filterSelect('Area', area, setArea, uniq('area'))}
-                                {filterSelect('Service Type', service, setService, uniq('service'))}
-                            </div>
-                            {hasFilter && (
-                                <div className="flex items-center justify-between text-xs text-[color:var(--text-muted)]">
-                                    <span>{filtered.length} result{filtered.length === 1 ? '' : 's'}</span>
-                                    <button type="button" onClick={clear} className="um-btn-ghost !px-3 !py-1">Clear filters</button>
-                                </div>
-                            )}
-                        </div>
+                        )}
+                    </div>
 
-                        {/* Table */}
-                        <div className="um-card overflow-hidden">
-                            <div className="overflow-x-auto">
-                                <table className="w-full min-w-[960px] border-collapse text-left">
-                                    <thead>
-                                        <tr className="border-b border-[color:var(--border)] bg-[color:var(--bg-surface-2)] text-[11px] font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-                                            <th className="py-3.5 pl-5 pr-2 w-12">#</th>
-                                            <th className="px-4 py-3.5">Full Name</th>
-                                            <th className="px-4 py-3.5">Mobile Number</th>
-                                            <th className="px-4 py-3.5">TV Brand</th>
-                                            <th className="px-4 py-3.5">Area</th>
-                                            <th className="px-4 py-3.5">Service Type</th>
-                                            <th className="px-4 py-3.5">Issue</th>
+                    { Table */}
+                    <div className="um-card overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[960px] border-collapse text-left">
+                                <thead>
+                                    <tr className="border-b border-[color:var(--border)] bg-[color:var(--bg-surface-2)] text-[11px] font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
+                                        <th className="py-3.5 pl-5 pr-2 w-12">#</th>
+                                        <th className="px-4 py-3.5">Full Name</th>
+                                        <th className="px-4 py-3.5">Mobile Number</th>
+                                        <th className="px-4 py-3.5">TV Brand</th>
+                                        <th className="px-4 py-3.5">Area</th>
+                                        <th className="px-4 py-3.5">Service Type</th>
+                                        <th className="px-4 py-3.5">Issue</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {rows.map((l) => (
+                                        <tr key={l.id} onClick={() => setSelected(l)} className="cursor-pointer border-b border-[color:var(--border)] text-sm transition-colors last:border-b-0 hover:bg-[color:var(--bg-surface-2)]">
+                                            <td className="py-3.5 pl-5 pr-2 text-xs text-[color:var(--text-hint)]">{l.id}</td>
+                                            <td className="px-4 py-3.5">
+                                                <div className="flex items-center gap-3">
+                                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: AVATAR_TONES[l.id % AVATAR_TONES.length] }}>{initials(l.fullName)}</span>
+                                                    <span className="font-semibold text-[color:var(--text-primary)]">{l.fullName}</span>
+                                                </div>
+                                            </td>
+                                            <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">+91 {l.mobile}</td>
+                                            <td className="px-4 py-3.5"><span className="um-pill text-xs">{l.brand}</span></td>
+                                            <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">{l.area}</td>
+                                            <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">{l.service}</td>
+                                            <td className="max-w-[240px] truncate px-4 py-3.5 text-[color:var(--text-muted)]" title={l.issue}>{l.issue || '—'}</td>
                                         </tr>
-                                    </thead>
-                                    <tbody>
-                                        {rows.map((l) => (
-                                            <tr key={l.id} onClick={() => setSelected(l)} className="cursor-pointer border-b border-[color:var(--border)] text-sm transition-colors last:border-b-0 hover:bg-[color:var(--bg-surface-2)]">
-                                                <td className="py-3.5 pl-5 pr-2 text-xs text-[color:var(--text-hint)]">{l.id}</td>
-                                                <td className="px-4 py-3.5">
-                                                    <div className="flex items-center gap-3">
-                                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ background: AVATAR_TONES[l.id % AVATAR_TONES.length] }}>{initials(l.fullName)}</span>
-                                                        <span className="font-semibold text-[color:var(--text-primary)]">{l.fullName}</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">+91 {l.mobile}</td>
-                                                <td className="px-4 py-3.5"><span className="um-pill text-xs">{l.brand}</span></td>
-                                                <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">{l.area}</td>
-                                                <td className="px-4 py-3.5 text-[color:var(--text-secondary)]">{l.service}</td>
-                                                <td className="max-w-[240px] truncate px-4 py-3.5 text-[color:var(--text-muted)]" title={l.issue}>{l.issue || '—'}</td>
-                                            </tr>
-                                        ))}
-                                        {rows.length === 0 && (
-                                            <tr><td colSpan={7} className="px-4 py-14 text-center text-sm text-[color:var(--text-muted)]">{isLoading ? 'Loading customer leads from database...' : 'No leads match your filters.'}</td></tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
+                                    ))}
+                                    {rows.length === 0 && (
+                                        <tr><td colSpan={7} className="px-4 py-14 text-center text-sm text-[color:var(--text-muted)]">{isLoading ? 'Loading customer leads from database...' : 'No leads match your filters.'}</td></tr>
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
 
-                            {/* Pagination */}
-                            <div className="flex flex-col items-center justify-between gap-3 border-t border-[color:var(--border)] px-5 py-3 text-xs text-[color:var(--text-muted)] sm:flex-row">
-                                <span>Showing {filtered.length ? (current - 1) * PAGE_SIZE + 1 : 0}–{Math.min(current * PAGE_SIZE, filtered.length)} of {filtered.length}</span>
-                                <div className="flex items-center gap-2">
-                                    <button type="button" className="um-btn-ghost" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</button>
-                                    <span className="font-semibold text-[color:var(--text-primary)]">{current} / {pages}</span>
-                                    <button type="button" className="um-btn-ghost" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</button>
-                                </div>
+                        { Pagination */}
+                        <div className="flex flex-col items-center justify-between gap-3 border-t border-[color:var(--border)] px-5 py-3 text-xs text-[color:var(--text-muted)] sm:flex-row">
+                            <span>Showing {filtered.length ? (current - 1) * PAGE_SIZE + 1 : 0}–{Math.min(current * PAGE_SIZE, filtered.length)} of {filtered.length}</span>
+                            <div className="flex items-center gap-2">
+                                <button type="button" className="um-btn-ghost" disabled={current === 1} onClick={() => setPage(current - 1)}>Previous</button>
+                                <span className="font-semibold text-[color:var(--text-primary)]">{current} / {pages}</span>
+                                <button type="button" className="um-btn-ghost" disabled={current === pages} onClick={() => setPage(current + 1)}>Next</button>
                             </div>
                         </div>
                     </div>
+                </div>
 
-                    {/* Detail modal */}
-                    {selected && (
-                        <div className="um-overlay" onClick={() => setSelected(null)}>
-                            <div className="um-modal" role="dialog" aria-modal="true" aria-label="Customer details" onClick={(e) => e.stopPropagation()}>
-                                <div className="um-modal-head">
-                                    <h2 className="text-base font-bold text-[color:var(--text-primary)]">Customer Details</h2>
-                                    <button type="button" className="um-close" onClick={() => setSelected(null)} aria-label="Close">
-                                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
-                                    </button>
-                                </div>
-                                <dl className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
-                                    {[
-                                        ['Full Name', selected.fullName], ['Mobile Number', `+91 ${selected.mobile}`],
-                                        ['TV Brand', selected.brand], ['Area in Coimbatore', selected.area],
-                                        ['Service Type', selected.service],
-                                    ].map(([k, v]) => (
-                                        <div key={k}>
-                                            <dt className="um-label um-label-caps">{k}</dt>
-                                            <dd className="text-sm font-semibold text-[color:var(--text-primary)]">{v}</dd>
-                                        </div>
-                                    ))}
-                                    <div className="sm:col-span-2">
-                                        <dt className="um-label um-label-caps">Issue</dt>
-                                        <dd className="text-sm text-[color:var(--text-secondary)]">{selected.issue || 'No description provided.'}</dd>
+                { Detail modal */}
+                {selected && (
+                    <div className="um-overlay" onClick={() => setSelected(null)}>
+                        <div className="um-modal" role="dialog" aria-modal="true" aria-label="Customer details" onClick={(e) => e.stopPropagation()}>
+                            <div className="um-modal-head">
+                                <h2 className="text-base font-bold text-[color:var(--text-primary)]">Customer Details</h2>
+                                <button type="button" className="um-close" onClick={() => setSelected(null)} aria-label="Close">
+                                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+                                </button>
+                            </div>
+                            <dl className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2">
+                                {[
+                                    ['Full Name', selected.fullName], ['Mobile Number', `+91 ${selected.mobile}`],
+                                    ['TV Brand', selected.brand], ['Area in Coimbatore', selected.area],
+                                    ['Service Type', selected.service],
+                                ].map(([k, v]) => (
+                                    <div key={k}>
+                                        <dt className="um-label um-label-caps">{k}</dt>
+                                        <dd className="text-sm font-semibold text-[color:var(--text-primary)]">{v}</dd>
                                     </div>
-                                </dl>
-                                <div className="um-modal-foot px-6 pb-4">
-                                    <a href={`tel:+91${selected.mobile}`} className="um-btn-primary no-underline">Call customer</a>
+                                ))}
+                                <div className="sm:col-span-2">
+                                    <dt className="um-label um-label-caps">Issue</dt>
+                                    <dd className="text-sm text-[color:var(--text-secondary)]">{selected.issue || 'No description provided.'}</dd>
                                 </div>
+                            </dl>
+                            <div className="um-modal-foot px-6 pb-4">
+                                <a href={`tel:+91${selected.mobile}`} className="um-btn-primary no-underline">Call customer</a>
                             </div>
                         </div>
-                    )}
-                </main>
-            </div>
-        );
-    }
+                    </div>
+                )}
+            </main>
+        </div>
+    );
+}
+}
