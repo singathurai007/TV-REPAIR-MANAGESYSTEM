@@ -67,6 +67,10 @@ function VerifyForm() {
     if (digit && index < 3) {
       inputRefs.current[index + 1]?.focus();
     }
+
+    if (newOtp.every((d) => d !== '') && newOtp.join('').length === 4) {
+      executeVerify(newOtp.join(''));
+    }
   };
 
   // Handle backspace and arrow navigation
@@ -105,6 +109,10 @@ function VerifyForm() {
     // Focus the next empty input or the last filled one
     const focusIndex = Math.min(pastedData.length, 3);
     inputRefs.current[focusIndex]?.focus();
+
+    if (pastedData.length === 4) {
+      executeVerify(pastedData);
+    }
   };
 
   // Handle Resend Click
@@ -121,6 +129,24 @@ function VerifyForm() {
     }
   };
 
+  const executeVerify = async (verificationCode) => {
+    if (!verificationCode || verificationCode.length < 4) return;
+    setIsSubmitting(true);
+    setError('');
+
+    try {
+      await verifyOtp({ email: email.trim(), otp: verificationCode });
+      setIsSuccess(true);
+      setTimeout(() => {
+        router.push('/profile-setup');
+      }, 600);
+    } catch (err) {
+      setError(err.message || 'Invalid or expired OTP. Please check and try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   // Handle Form Submission
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
@@ -131,20 +157,7 @@ function VerifyForm() {
       return;
     }
 
-    setIsSubmitting(true);
-    setError('');
-
-    try {
-      await verifyOtp({ email: email.trim(), otp: verificationCode });
-      setIsSuccess(true);
-      setTimeout(() => {
-        router.push('/profile-setup');
-      }, 800);
-    } catch (err) {
-      setError(err.message || 'Invalid or expired OTP. Please check and try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
+    await executeVerify(verificationCode);
   };
 
   return (

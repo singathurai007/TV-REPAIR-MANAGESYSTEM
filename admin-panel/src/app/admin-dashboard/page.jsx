@@ -226,6 +226,14 @@ export default function AdminDashboardPage() {
               </div>
               {/* on mobile this one is hidden by CSS: the top bar has its own toggle */}
               <ThemeSwitcher />
+              <div className="as-top as-in">
+                <div className="as-top-right">
+                  <div className="as-user">
+                    <span className="as-avatar">AD</span>
+                    <div><strong>Admin</strong><small>Super Admin</small></div>
+                  </div>
+                </div>
+              </div>
             </div>
           </header>
 

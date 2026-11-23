@@ -4,6 +4,8 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { promises as fs } from 'fs';
+import path from 'path';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export class ShopProfileDto {
@@ -140,17 +142,87 @@ export class ShopProfileService {
     };
   }
 
-  async updateApprovalStatus(shopId: number, isApproved: boolean) {
-    const existing = await this.prisma.shopProfile.findUnique({
-      where: { id: shopId },
+  async updateApprovalStatus(identifier: string | number, isApproved: boolean) {
+    const rawStr = String(identifier).trim();
+    const isEmail = rawStr.includes('@');
+    let numId: number | null = null;
+
+    if (!isEmail) {
+      if (/^usr-\d+$/i.test(rawStr)) {
+        const parsed = parseInt(rawStr.replace(/[^0-9]/g, ''), 10);
+        numId = parsed >= 1000 ? parsed - 1000 : parsed;
+      } else if (/^\d+$/.test(rawStr)) {
+        numId = parseInt(rawStr, 10);
+      }
+    }
+
+    let shop = await this.prisma.shopProfile.findFirst({
+      where: {
+        OR: [
+          ...(isEmail ? [{ user: { email: { equals: rawStr, mode: 'insensitive' as const } } }] : []),
+          ...(numId !== null ? [{ id: numId }, { userId: numId }] : []),
+        ],
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            email: true,
+            isVerified: true,
+          },
+        },
+      },
     });
 
-    if (!existing) {
-      throw new NotFoundException(`Shop with ID ${shopId} not found`);
+    if (!shop) {
+      const user = await this.prisma.user.findFirst({
+        where: {
+          OR: [
+            ...(isEmail ? [{ email: { equals: rawStr, mode: 'insensitive' as const } }] : []),
+            ...(numId !== null ? [{ id: numId }] : []),
+          ],
+        },
+      });
+
+      if (user) {
+        shop = await this.prisma.shopProfile.upsert({
+          where: { userId: user.id },
+          create: {
+            userId: user.id,
+            shopName: user.email.split('@')[0] + ' TV Service',
+            ownerName: user.email.split('@')[0],
+            shopContactNumber: '9876543210',
+            serviceAreas: ['Gandhipuram', 'RS Puram'],
+            repairServices: ['LED TV Repair', 'Smart TV Repair'],
+            supportedIssues: [],
+            workingHours: {},
+            isApproved,
+            approvedAt: isApproved ? new Date() : null,
+          },
+          update: {
+            isApproved,
+            approvedAt: isApproved ? new Date() : null,
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                email: true,
+                isVerified: true,
+              },
+            },
+          },
+        });
+        return shop;
+      }
+    }
+
+    if (!shop) {
+      throw new NotFoundException(`Shop or User for identifier "${identifier}" not found`);
     }
 
     return this.prisma.shopProfile.update({
-      where: { id: shopId },
+      where: { id: shop.id },
       data: {
         isApproved,
         approvedAt: isApproved ? new Date() : null,
@@ -205,5 +277,95 @@ export class ShopProfileService {
         ...profileData,
       },
     });
+  }
+
+  async deleteUserCascade(idOrEmail: string) {
+    const rawStr = String(idOrEmail || '').trim();
+    const isEmail = rawStr.includes('@');
+    let numId: number | null = null;
+
+    if (!isEmail) {
+      if (/^usr-\d+$/i.test(rawStr)) {
+        const parsed = parseInt(rawStr.replace(/[^0-9]/g, ''), 10);
+        numId = parsed >= 1000 ? parsed - 1000 : parsed;
+      } else if (/^\d+$/.test(rawStr)) {
+        numId = parseInt(rawStr, 10);
+      }
+    }
+
+    const user = await this.prisma.user
+      .findFirst({
+        where: {
+          OR: [
+            ...(isEmail ? [{ email: { equals: rawStr, mode: 'insensitive' as const } }] : []),
+            ...(numId !== null ? [{ id: numId }] : []),
+          ],
+        },
+      })
+      .catch(() => null);
+
+    const userEmail = user?.email || (isEmail ? rawStr : null);
+
+    // 1. Delete user from Prisma (cascades to shopProfile, subscriptions, emailOtps, passwordResetTokens)
+    if (user) {
+      await this.prisma.user
+        .delete({
+          where: { id: user.id },
+        })
+        .catch((err) => {
+          console.warn('Could not delete user in prisma:', err);
+        });
+    }
+
+    // 2. Clean up subscription requests & lead allocations
+    const emailToClean = (userEmail || rawStr || '').toLowerCase();
+    if (emailToClean) {
+      try {
+        const requestsPaths = [
+          path.join(process.cwd(), 'data', 'subscription-requests.json'),
+          path.join(process.cwd(), '..', 'admin-panel', 'data', 'subscription-requests.json'),
+        ];
+        for (const reqPath of requestsPaths) {
+          const content = await fs.readFile(reqPath, 'utf8').catch(() => null);
+          if (content) {
+            const list = JSON.parse(content);
+            if (Array.isArray(list)) {
+              const filtered = list.filter(
+                (r: any) =>
+                  (r.email || '').toLowerCase() !== emailToClean &&
+                  (r.id || '').toLowerCase() !== emailToClean,
+              );
+              if (filtered.length !== list.length) {
+                await fs.writeFile(reqPath, JSON.stringify(filtered, null, 2), 'utf8');
+              }
+            }
+          }
+        }
+
+        const allocPath = path.join(process.cwd(), 'data', 'lead-allocations.json');
+        const allocData = await fs.readFile(allocPath, 'utf8').catch(() => null);
+        if (allocData) {
+          const allocs = JSON.parse(allocData);
+          let changed = false;
+          for (const key of Object.keys(allocs)) {
+            if (key.toLowerCase() === emailToClean) {
+              delete allocs[key];
+              changed = true;
+            }
+          }
+          if (changed) {
+            await fs.writeFile(allocPath, JSON.stringify(allocs, null, 2), 'utf8');
+          }
+        }
+      } catch (err) {
+        console.warn('Could not clean requests or lead allocations:', err);
+      }
+    }
+
+    return {
+      success: true,
+      deletedUser: user ? { id: user.id, email: user.email } : null,
+      deletedEmail: userEmail,
+    };
   }
 }

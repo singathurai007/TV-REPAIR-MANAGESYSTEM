@@ -96,10 +96,15 @@ export async function loginUser(credentials) {
 }
 
 export async function registerUser(details) {
-  return request('/auth/register', {
+  const data = await request('/auth/register', {
     method: 'POST',
     body: JSON.stringify(details),
   });
+  const email = data?.user?.email || details.email;
+  if (data?.accessToken) {
+    setAuthSession(data.accessToken, email);
+  }
+  return data;
 }
 
 export async function verifyOtp({ email, otp }) {
@@ -155,7 +160,8 @@ export async function resetPassword({ token, newPassword }) {
 
 // Shop Profile API calls
 export async function getShopProfile(fallbackEmail) {
-  const query = fallbackEmail ? `?email=${encodeURIComponent(fallbackEmail)}` : '';
+  const email = fallbackEmail || getAuthUserEmail();
+  const query = email ? `?email=${encodeURIComponent(email)}` : '';
   return request(`/shop-profile${query}`, {
     method: 'GET',
   });

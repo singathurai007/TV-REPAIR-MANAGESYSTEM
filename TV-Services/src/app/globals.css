@@ -2516,12 +2516,10 @@ body {
     outline-offset: 2px;
   }
 
-  /* active page: full red background, white text */
-  .sb-item[data-active='true'],
-  .sb-item[data-active='true']:hover {
-    background: linear-gradient(135deg, #fb0d0d 0%, #ff4d1a 100%);
-    color: #ffffff;
-    box-shadow: 0 8px 18px -6px rgba(220, 38, 38, 0.55);
+  .sb-item[data-active='true'] {
+    background: var(--accent-light);
+    color: var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   .sb-footer {
@@ -5042,4 +5040,60 @@ body {
 
 .ld-pager {
   max-width: 100%;
+}
+/* ==========================================================================
+   SIDEBAR COLLAPSED: the logo is hidden and only the arrow shows.
+   Click the arrow -> sidebar opens.
+   (nothing else in your design changes)
+   ========================================================================== */
+@layer components {
+  .sb-logo-btn {
+    @apply relative block h-10 w-10 shrink-0 rounded-xl border-0 bg-transparent p-0;
+    cursor: default;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .sb-logo-arrow {
+    @apply pointer-events-none absolute inset-0 flex items-center justify-center rounded-xl opacity-0;
+    color: var(--text-primary);
+    background: var(--bg-surface-2);
+    border: 1px solid var(--bg-card-border);
+    transition: opacity 0.2s ease;
+  }
+
+  .sb-logo-btn:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  @media (min-width: 768px) {
+
+    /* the separate arrow button is not needed while collapsed */
+    .sb[data-collapsed='true'] .sb-collapse {
+      display: none;
+    }
+
+    .sb[data-collapsed='true'] .sb-logo-btn {
+      cursor: pointer;
+    }
+
+    .sb[data-collapsed='true'] .sb-logo {
+      transition: opacity 0.2s ease, transform 0.3s ease, filter 0.3s ease;
+    }
+
+    /* collapsed: the logo is hidden and the arrow is shown instead */
+    .sb[data-collapsed='true'] .sb-logo {
+      opacity: 0;
+    }
+
+    .sb[data-collapsed='true'] .sb-logo-arrow {
+      opacity: 1;
+    }
+
+    .sb[data-collapsed='true'] .sb-logo-btn:hover .sb-logo-arrow {
+      background: var(--accent-light);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+  }
 }

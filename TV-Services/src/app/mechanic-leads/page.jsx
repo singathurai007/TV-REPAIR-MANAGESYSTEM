@@ -9,22 +9,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import ThemeSwitcher from '@/component/theme-toggle';
-import MechanicSidebar from '@/app/component/MechanicSidebar';
-import MobileTopBar from '@/app/component/MobileTopBar';
-import { getMyPlan, FREE_PLAN } from '@/lib/mechanic-plan';
 
-/* ------------------------------------------------------------------ demo data (replace with your API) */
-// GET /api/mechanic/leads   -> newest first. Send ALL leads; the page decides how many are unlocked.
-const DEMO_LEADS = [
-  { id: 'L-1001', name: 'Rahul Kumar', phone: '+91 9876543210', area: 'Gandhipuram', city: 'Coimbatore', ago: '2 min ago', status: 'New', issue: 'TV not turning ON, no display.', date: 'Oct 28, 2026', time: '10:00 AM – 12:00 PM', brand: 'Samsung', service: 'LED TV Repair', services: ['LED TV Repair', 'Smart TV Repair'] },
-  { id: 'L-1002', name: 'Priya Sharma', phone: '+91 8765432109', area: 'RS Puram', city: 'Coimbatore', ago: '5 min ago', status: 'Viewed', issue: 'Lines on the screen after a power cut.', date: 'Oct 28, 2026', time: '2:00 PM – 4:00 PM', brand: 'LG', service: 'LCD TV Repair', services: ['LCD TV Repair', 'Display Replacement'] },
-  { id: 'L-1003', name: 'Vikram Singh', phone: '+91 9988766554', area: 'Peelamedu', city: 'Coimbatore', ago: '12 min ago', status: 'Booked', issue: 'Backlight is very dim.', date: 'Oct 29, 2026', time: '9:00 AM – 11:00 AM', brand: 'Sony', service: 'LED TV Repair', services: ['LED TV Repair', 'Display Replacement'] },
-  { id: 'L-1004', name: 'Sneha Patel', phone: '+91 9123456789', area: 'Singanallur', city: 'Coimbatore', ago: '18 min ago', status: 'Pending', issue: 'No sound from the speakers.', date: 'Oct 29, 2026', time: '5:00 PM – 7:00 PM', brand: 'Mi', service: 'Smart TV Repair', services: ['Smart TV Repair'] },
-  { id: 'L-1005', name: 'Arun Prasad', phone: '+91 9012345678', area: 'Saibaba Colony', city: 'Coimbatore', ago: '25 min ago', status: 'Pending', issue: 'Apps keep crashing, needs a reset.', date: 'Oct 30, 2026', time: '11:00 AM – 1:00 PM', brand: 'OnePlus', service: 'Smart TV Repair', services: ['Smart TV Repair', 'LED TV Repair'] },
-  { id: 'L-1006', name: 'Divya Ramesh', phone: '+91 9043322111', area: 'Race Course', city: 'Coimbatore', ago: '40 min ago', status: 'New', issue: 'Cracked screen, needs a quote.', date: 'Oct 30, 2026', time: '3:00 PM – 5:00 PM', brand: 'Samsung', service: 'Display Replacement', services: ['Display Replacement'] },
-  { id: 'L-1007', name: 'Karthik V', phone: '+91 9887766554', area: 'Vadavalli', city: 'Coimbatore', ago: '1 hr ago', status: 'Viewed', issue: 'Wall mounting for a 55 inch TV.', date: 'Oct 31, 2026', time: '10:00 AM – 12:00 PM', brand: 'TCL', service: 'Wall-mount Installation', services: ['Wall-mount Installation'] },
-  { id: 'L-1008', name: 'Meena Lakshmi', phone: '+91 9962011882', area: 'Ukkadam', city: 'Coimbatore', ago: '2 hr ago', status: 'Booked', issue: 'HDMI ports are not detecting devices.', date: 'Nov 01, 2026', time: '1:00 PM – 3:00 PM', brand: 'LG', service: 'Smart TV Repair', services: ['Smart TV Repair', 'LCD TV Repair'] },
-];
+import { getMyPlan, FREE_PLAN } from '@/lib/mechanic-plan';
+import MobileTopBar from '../component/MobileTopBar';
+import Sidebar from '../component/Sidebar';
+
+/* ------------------------------------------------------------------ demo data fallback */
+const DEMO_LEADS = [];
 
 /* ------------------------------------------------------------------ small helpers */
 const Icon = ({ children, size = 18, className = '' }) => (
@@ -78,14 +69,84 @@ const CARD = 'rounded-2xl border border-[var(--bg-card-border)] bg-[var(--bg-car
 
 /* ------------------------------------------------------------------ page */
 export default function MechanicLeadsPage() {
-  const [leads, setLeads] = useState(DEMO_LEADS);
-  const [plan, setPlan] = useState(FREE_PLAN);       // read the bought plan after the page loads (localStorage)
-  const [selectedId, setSelectedId] = useState(DEMO_LEADS[0].id);
+  const [plan, setPlan] = useState(() => (typeof window !== 'undefined' ? getMyPlan() : FREE_PLAN));
+  const myEmail = typeof window !== 'undefined' ? (localStorage.getItem('auth_user_email') || sessionStorage.getItem('auth_user_email') || '') : '';
+
+  const [leads, setLeads] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
 
-  useEffect(() => { setPlan(getMyPlan()); }, []);
-  // GET /api/mechanic/leads here and call setLeads(data) (the server should also cut the list to the plan limit)
+  useEffect(() => {
+    let active = true;
+
+    const fetchLeads = async () => {
+      try {
+        const endpoint = myEmail
+          ? `http://localhost:3000/bookings/my-leads?email=${encodeURIComponent(myEmail)}`
+          : 'http://localhost:3000/bookings';
+
+        let res = await fetch(endpoint).catch(() => null);
+        let data = res && res.ok ? await res.json() : null;
+        let list = Array.isArray(data) ? data : (data?.leads || []);
+
+        // Fallback to all Prisma database bookings if list is empty
+        if (!list || list.length === 0) {
+          const fallbackRes = await fetch('http://localhost:3000/bookings').catch(() => null);
+          if (fallbackRes && fallbackRes.ok) {
+            const fallbackData = await fallbackRes.json();
+            list = Array.isArray(fallbackData) ? fallbackData : (fallbackData?.leads || []);
+          }
+        }
+
+        if (data?.subscription?.leadLimit) {
+          setPlan((prev) => ({
+            ...prev,
+            limit: data.subscription.leadLimit,
+            name: data.subscription.planName || prev.name,
+          }));
+        }
+
+        if (list && list.length > 0 && active) {
+          const seen = new Set();
+          const unique = [];
+          for (const item of list) {
+            const cleanPhone = (item.mobile || item.phone || '').replace(/\D/g, '');
+            const key = cleanPhone || `id-${item.id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              unique.push({
+                id: `L-${1000 + item.id}`,
+                name: item.name || item.fullName || 'Customer',
+                phone: item.mobile || item.phone || '',
+                area: item.area || 'Coimbatore',
+                city: 'Coimbatore',
+                ago: item.ago || 'Recent',
+                status: item.status || 'New',
+                issue: item.issue || 'Inquiry received for TV repair.',
+                date: item.prefDate || 'Today',
+                time: item.prefTime || '10:00 AM',
+                brand: item.brand || 'TV',
+                service: item.service || item.serviceType || 'LED TV Repair',
+                services: [item.service || item.serviceType || 'LED TV Repair'],
+              });
+            }
+          }
+          if (unique.length > 0) {
+            setLeads(unique);
+            setSelectedId((prev) => prev || unique[0].id);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching leads:', err);
+      }
+    };
+
+    fetchLeads();
+    return () => {
+      active = false;
+    };
+  }, [myEmail]);
 
   const limit = plan.limit;                           // 3 | 10 | 20 | Infinity
   const unlimited = !Number.isFinite(limit);
@@ -117,7 +178,7 @@ export default function MechanicLeadsPage() {
 
   return (
     <div className="um-layout">
-      <MechanicSidebar active="leads" />
+      <Sidebar/>
       <MobileTopBar logo="/logo.png" title="TV Repair" />
 
       <main className="um-main">
@@ -183,7 +244,7 @@ export default function MechanicLeadsPage() {
               </p>
             </div>
             {!unlimited && (
-              <Link href="/subscription" className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-br from-[#fb0d0d] to-[#e11d1d] px-5 text-[0.85rem] font-bold text-white no-underline shadow-[0_10px_20px_-8px_rgba(220,38,38,0.65)] transition hover:brightness-110">
+              <Link href="/Subscription" className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-br from-[#fb0d0d] to-[#e11d1d] px-5 text-[0.85rem] font-bold text-white no-underline shadow-[0_10px_20px_-8px_rgba(220,38,38,0.65)] transition hover:brightness-110">
                 <Icon size={16}>{I.crown}</Icon>Upgrade Plan
               </Link>
             )}
@@ -249,7 +310,7 @@ export default function MechanicLeadsPage() {
                 {/* locked leads (above the plan limit) */}
                 {lockedCount > 0 && !query && status === 'All' && leads.slice(limit).map((l) => (
                   <li key={l.id}>
-                    <Link href="/subscription" className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--border)] px-3.5 py-3 no-underline transition hover:border-[#ef4444]" title="Upgrade your plan to unlock this lead">
+                    <Link href="/Subscription" className="flex items-center gap-3 rounded-xl border border-dashed border-[var(--border)] px-3.5 py-3 no-underline transition hover:border-[#ef4444]" title="Upgrade your plan to unlock this lead">
                       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--bg-surface-2)] text-[var(--text-muted)]"><Icon size={18}>{I.lock}</Icon></span>
                       <span className="min-w-0 flex-1 select-none">
                         <strong className="block truncate text-[0.95rem] font-bold text-[var(--text-primary)] blur-[5px]">{l.name}</strong>
@@ -263,7 +324,7 @@ export default function MechanicLeadsPage() {
               </ul>
 
               {lockedCount > 0 && (
-                <Link href="/subscription" className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[rgba(239,68,68,0.1)] px-4 py-3 text-[0.82rem] font-bold text-[#ef4444] no-underline transition hover:bg-[rgba(239,68,68,0.18)]">
+                <Link href="/Subscription" className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[rgba(239,68,68,0.1)] px-4 py-3 text-[0.82rem] font-bold text-[#ef4444] no-underline transition hover:bg-[rgba(239,68,68,0.18)]">
                   <Icon size={15}>{I.lock}</Icon>Upgrade to unlock {lockedCount} more {lockedCount === 1 ? 'lead' : 'leads'}
                 </Link>
               )}

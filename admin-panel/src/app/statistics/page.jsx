@@ -325,28 +325,23 @@ export default function StatisticsPage() {
             <main className="um-main">
                 <div className="um-container as-page">
 
-                    {/* top bar */}
-                    <div className="as-top as-in" style={d(0)}>
-                        <label className="as-search">
-                            <Icon>{ICONS.search}</Icon>
-                            <input type="text" placeholder="Search users, shops, or anything..." aria-label="Search" />
-                        </label>
-                        <div className="as-top-right">
-                            <div className="as-user">
-                                <span className="as-avatar">AD</span>
-                                <div><strong>Admin</strong><small>Super Admin</small></div>
-                                <Icon size={15}>{ICONS.chev}</Icon>
-                            </div>
-                            <ThemeSwitcher />
-                        </div>
-                    </div>
-
                     {/* header */}
                     <header className="um-card as-header as-in" style={d(1)}>
                         <span className="as-header-icon"><Icon size={30}>{ICONS.chart}</Icon></span>
                         <div className="as-header-text">
                             <h1>Statistics</h1>
                             <p>Bookings, mechanics and customer activity across the platform</p>
+                        </div>
+                        {/* top bar */}
+                        <ThemeSwitcher />
+                        <div className="as-top as-in" style={d(0)}>
+                            <div className="as-top-right">
+                                <div className="as-user">
+                                    <span className="as-avatar">AD</span>
+                                    <div><strong>Admin</strong><small>Super Admin</small></div>
+                                    <Icon size={15}>{ICONS.chev}</Icon>
+                                </div>
+                            </div>
                         </div>
                     </header>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState, useEffect } from 'react';
 import Image from 'next/image';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
@@ -96,8 +96,48 @@ export default function AdminLeadsPage() {
   const [page, setPage] = useState(1);
   const detailRef = useRef(null);
 
+  // Load live customer leads from Prisma PostgreSQL database (Deduplicating by customer phone)
+  useEffect(() => {
+    fetch('http://localhost:3000/bookings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const list = Array.isArray(data) ? data : (data?.leads || []);
+        if (list.length > 0) {
+          const seen = new Set();
+          const unique = [];
+          for (const item of list) {
+            const cleanPhone = (item.mobile || item.phone || '').replace(/\D/g, '');
+            const key = cleanPhone || `lead-${item.id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              unique.push({
+                ...item,
+                id: item.id,
+                name: item.name || item.fullName || 'Customer',
+                mobile: item.mobile || item.phone || '',
+                area: item.area || 'Coimbatore',
+                brand: item.brand || 'TV',
+                service: item.service || item.serviceType || 'LED TV Repair',
+                issue: item.issue || '',
+                status: item.status || 'New',
+                ago: item.ago || 'Recent',
+                prefDate: item.prefDate || 'Today',
+                prefTime: item.prefTime || '10:00 AM',
+                shopId: SHOPS[item.shopId] ? item.shopId : 's1',
+              });
+            }
+          }
+          if (unique.length > 0) {
+            setLeads(unique);
+            setSelectedId(unique[0].id);
+          }
+        }
+      })
+      .catch((err) => console.error('Error fetching leads from Prisma database:', err));
+  }, []);
+
   const lead = leads.find((l) => l.id === selectedId) || leads[0];
-  const shop = SHOPS[lead.shopId];
+  const shop = SHOPS[lead?.shopId] || SHOPS.s1;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -136,20 +176,29 @@ export default function AdminLeadsPage() {
       <Sidebar active="leads" />
       <MobileTopBar logo='youtube.png' title='tv-repair' />
       <main className="um-main">
-        <div className="um-container">
+        <div className="um-container as-page">
           {/* Header */}
-          <div className="um-card um-header">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--accent)] bg-[color:var(--accent-light)] text-[color:var(--accent)]">
-                <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><circle cx="9" cy="8" r="3.5" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3" /></svg>
-              </div>
-              <div>
-                <h1 className="dash-title">Customer <span className="auth-highlight-text">Leads</span></h1>
-                <p className="text-xs text-[color:var(--text-muted)]">View and manage customer inquiries</p>
-              </div>
+          <header className="um-card as-header as-in" >
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--accent)] bg-[color:var(--accent-light)] text-[color:var(--accent)]">
+              <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><circle cx="9" cy="8" r="3.5" /><path d="M2 21a7 7 0 0 1 14 0" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 21a7 7 0 0 0-4-6.3" /></svg>
+            </div>
+            <div className="as-header-text">
+              <h1 className="dash-title">Customer <span className="auth-highlight-text">Leads</span></h1>
+              <p className="text-xs text-[color:var(--text-muted)]">View and manage customer inquiries</p>
             </div>
             <ThemeSwitcher />
-          </div>
+            {/* top bar */}
+            <div className="as-top as-in" >
+              <div className="as-top-right">
+                <div className="as-user">
+                  <span className="as-avatar">AD</span>
+                  <div><strong>Admin</strong><small>Super Admin</small></div>
+
+                </div>
+              </div>
+            </div>
+          </header>
+
 
           {/* Stats */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">

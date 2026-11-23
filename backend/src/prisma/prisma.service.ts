@@ -8,7 +8,7 @@ import {
 
 import { Pool, types } from 'pg';
 
-types.setTypeParser(1114, (str: string) => new Date(str.replace(' ', 'T') + 'Z'));
+types.setTypeParser(1114, (str: string) => new Date(str));
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client.js';
 

@@ -1,32 +1,38 @@
 "use client";
-import React, { useState } from "react";
+
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import "./subscription.css";
 import ThemeSwitcher from "@/component/theme-toggle";
+import { getAuthUserEmail, getShopProfile } from "@/lib/api";
+import { setMyPlan } from "@/lib/mechanic-plan";
 
-const PLANS = [
+const DEFAULT_PLANS = [
   {
     id: "free",
     name: "Free",
-    monthlyPrice: "$0",
-    yearlyPrice: "$0",
+    monthlyPrice: "₹0",
+    yearlyPrice: "₹0",
     subtext: "Forever free for individuals",
     buttonText: "Get started",
     popular: false,
+    active: true,
     features: [
-      "Basic Income Tracking",
-      "Up to 10 Expenses / mo",
+      "3 Exclusive Customer Leads",
       "Standard Dashboard",
     ],
   },
   {
     id: "basic",
     name: "Basic",
-    monthlyPrice: "$8.99",
-    yearlyPrice: "$6.99",
+    monthlyPrice: "₹900",
+    yearlyPrice: "₹6.99",
     subtext: "one-time payment + Local taxes",
     buttonText: "Buy now",
     popular: false,
+    active: true,
     features: [
+      "5 Exclusive Customer Leads",
       "Income Tracking",
       "Expense Tracking",
       "Event Categorization",
@@ -35,13 +41,15 @@ const PLANS = [
   {
     id: "pro",
     name: "Pro",
-    originalPrice: "$46.99",
-    monthlyPrice: "$34.99",
-    yearlyPrice: "$26.99",
+    originalPrice: "₹46.99",
+    monthlyPrice: "₹34.99",
+    yearlyPrice: "₹26.99",
     subtext: "one-time payment + Local taxes",
     buttonText: "Buy now",
     popular: true,
+    active: true,
     features: [
+      "9 Exclusive Customer Leads",
       "Smart AI Assistant",
       "Income Tracking",
       "Expense Tracking",
@@ -53,12 +61,14 @@ const PLANS = [
   {
     id: "starter",
     name: "Starter",
-    monthlyPrice: "$21.99",
-    yearlyPrice: "$16.99",
+    monthlyPrice: "₹21.99",
+    yearlyPrice: "₹16.99",
     subtext: "one-time payment + Local taxes",
     buttonText: "Buy now",
     popular: false,
+    active: true,
     features: [
+      "7 Exclusive Customer Leads",
       "Income Tracking",
       "Expense Tracking",
       "Warranty Tracking",
@@ -69,22 +79,182 @@ const PLANS = [
 ];
 
 export default function SubscriptionPage() {
+  const router = useRouter();
+  const [plans, setPlans] = useState(DEFAULT_PLANS);
   const [billing, setBilling] = useState("yearly");
-  const [step, setStep] = useState("plans"); // 'plans' | 'gateway' | 'success'
+  const [step, setStep] = useState("plans"); // 'plans' | 'request' | 'success'
   const [selectedPlan, setSelectedPlan] = useState(null);
+  const [existingRequest, setExistingRequest] = useState(null);
+  const [shopDetails, setShopDetails] = useState(() => ({
+    shopName: "",
+    ownerName: "",
+    email: typeof window !== "undefined" ? (getAuthUserEmail() || "") : "",
+  }));
+  const [isSendingRequest, setIsSendingRequest] = useState(false);
+  const [requestStatus, setRequestStatus] = useState("idle"); // 'idle' | 'pending' | 'approved'
+
+  // Fetch technician's current existing subscription request
+  const checkExistingPlan = async (email) => {
+    if (!email || !email.trim()) {
+      setExistingRequest(null);
+      return;
+    }
+    try {
+      const res = await fetch(
+        `http://localhost:3000/subscriptions/my-request?email=${encodeURIComponent(email.trim())}`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.hasRequest && data?.request) {
+          setExistingRequest(data.request);
+        } else {
+          setExistingRequest(null);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  // Pre-load shop owner details and existing subscription request
+  useEffect(() => {
+    const email = getAuthUserEmail() || "";
+    if (!email) return;
+
+    let active = true;
+
+    fetch(
+      `http://localhost:3000/subscriptions/my-request?email=${encodeURIComponent(email.trim())}`,
+      { cache: "no-store" }
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.hasRequest && data?.request) {
+          setExistingRequest(data.request);
+        }
+      })
+      .catch(() => {});
+
+    getShopProfile(email)
+      .then((res) => {
+        if (active && res?.shopProfile) {
+          setShopDetails((prev) => ({
+            ...prev,
+            shopName: res.shopProfile.shopName || prev.shopName,
+            ownerName: res.shopProfile.ownerName || prev.ownerName,
+            email: email,
+          }));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Fetch real-time dynamic plans configured by Admin
+  useEffect(() => {
+    let isMounted = true;
+    async function loadDynamicPlans() {
+      try {
+        const res = await fetch("http://localhost:3000/subscriptions/plans", { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data?.plans) && data.plans.length > 0 && isMounted) {
+            setPlans(data.plans);
+          }
+        }
+      } catch (err) {
+        console.warn("Using local pricing plans fallback:", err);
+      }
+    }
+    loadDynamicPlans();
+    return () => { isMounted = false; };
+  }, []);
+
+  // Poll for Admin approval when request is pending
+  useEffect(() => {
+    if (requestStatus !== "pending" || !shopDetails.email) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`http://localhost:3000/subscriptions/my-request?email=${encodeURIComponent(shopDetails.email)}`, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.request?.status === "Active") {
+            clearInterval(interval);
+            setRequestStatus("approved");
+
+            // Plan limits: Free 3, Basic 5, Starter 7, Pro 9
+            const planId = (data.request.plan || selectedPlan?.id || "free").toLowerCase();
+            const limit = planId === "basic" ? 5 : planId === "starter" ? 7 : planId === "pro" ? 9 : 3;
+
+            setMyPlan({
+              id: planId,
+              name: selectedPlan?.name || "Free",
+              limit,
+            });
+            setStep("success");
+          }
+        }
+      } catch {
+        // ignore polling network errors
+      }
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [requestStatus, shopDetails.email, selectedPlan]);
 
   const handleSelectPlan = (plan) => {
     setSelectedPlan(plan);
-    setStep("gateway");
+    setRequestStatus("idle");
+    setStep("request");
   };
 
-  const handlePaymentSuccess = () => {
-    setStep("success");
+  const handleSendRequest = async (e) => {
+    if (e) e.preventDefault();
+    setIsSendingRequest(true);
+
+    const price = billing === "yearly" ? selectedPlan.yearlyPrice : selectedPlan.monthlyPrice;
+    const payload = {
+      email: shopDetails.email || "technician@myshop.com",
+      shopName: shopDetails.shopName || "TV Repair Shop",
+      ownerName: shopDetails.ownerName || "Technician",
+      planId: selectedPlan.id,
+      billing,
+      amount: price,
+    };
+
+    try {
+      const res = await fetch("http://localhost:3000/subscriptions/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.request) {
+          setExistingRequest(data.request);
+        }
+        setRequestStatus("pending");
+      } else {
+        setRequestStatus("pending");
+      }
+    } catch {
+      // Offline fallback: set pending
+      setRequestStatus("pending");
+    } finally {
+      setIsSendingRequest(false);
+    }
   };
 
   const resetFlow = () => {
     setStep("plans");
     setSelectedPlan(null);
+    setRequestStatus("idle");
   };
 
   return (
@@ -128,7 +298,7 @@ export default function SubscriptionPage() {
             </div>
 
             <div className="sub-grid">
-              {PLANS.map((plan, index) => (
+              {plans.map((plan, index) => (
                 <div
                   key={plan.id}
                   className={`sub-card ${plan.popular ? "is-popular" : ""} card-${plan.id}`}
@@ -157,11 +327,11 @@ export default function SubscriptionPage() {
                       className={`plan-cta cta-${plan.id}`}
                       onClick={() => handleSelectPlan(plan)}
                     >
-                      {plan.buttonText}
+                      {plan.buttonText || "Buy now"}
                     </button>
 
                     <ul className="plan-features">
-                      {plan.features.map((feat, i) => (
+                      {(plan.features || []).map((feat, i) => (
                         <li key={i}>
                           <span className="check-icon">✓</span>
                           {feat}
@@ -175,11 +345,11 @@ export default function SubscriptionPage() {
           </div>
         )}
 
-        {/* STEP 2: PAYMENT GATEWAY INTEGRATION (Backdrop Blur Modal) */}
-        {step === "gateway" && selectedPlan && (
-          <div className="modal-backdrop-blur animate-down" style={{ "--delay": "60ms" }} key="gateway">
+        {/* STEP 2: SUBSCRIPTION REQUEST FORM (Backdrop Blur Modal) */}
+        {step === "request" && selectedPlan && (
+          <div className="modal-backdrop-blur animate-down" style={{ "--delay": "60ms" }} key="request">
             <div className="checkout-card">
-              <h2 className="checkout-title">Payment Gateway Integration</h2>
+              <h2 className="checkout-title">Subscription Plan Request</h2>
               <div className="order-summary">
                 <span>Selected: <strong>{selectedPlan.name} ({billing})</strong></span>
                 <span className="summary-price">
@@ -187,20 +357,90 @@ export default function SubscriptionPage() {
                 </span>
               </div>
 
-              <div className="gateway-slot">
-                <p className="gateway-instructions">
-                  Insert your custom payment gateway widget, form, or SDK buttons below.
-                </p>
-
-                <button
-                  type="button"
-                  className="pay-now-btn"
-                  onClick={handlePaymentSuccess}
+              {/* Show message using words if technician already applied for a plan */}
+              {existingRequest && (
+                <div
+                  style={{
+                    backgroundColor: "rgba(245, 158, 11, 0.1)",
+                    border: "1px solid rgba(245, 158, 11, 0.35)",
+                    borderRadius: "10px",
+                    padding: "10px 14px",
+                    marginBottom: "14px",
+                    fontSize: "13px",
+                    lineHeight: "1.5",
+                    textAlign: "left",
+                  }}
                 >
-                  Complete Payment ({billing === "yearly" ? selectedPlan.yearlyPrice : selectedPlan.monthlyPrice})
-                </button>
-              </div>
-              <button className="back-btn" onClick={resetFlow}>← Back to plans</button>
+                  <div style={{ fontWeight: "700", color: "#d97706", marginBottom: "4px" }}>
+                    ⚠️ Already Applied Plan:
+                  </div>
+                  <div style={{ color: "var(--text-primary)" }}>
+                    You have already applied for the <strong>{(existingRequest.plan || "").toUpperCase()} Plan</strong>
+                    {existingRequest.amount ? ` (${existingRequest.amount} / ${existingRequest.billing || "yearly"})` : ""}.
+                  </div>
+                  <div style={{ marginTop: "3px", color: "var(--text-primary)" }}>
+                    Status: <strong style={{ color: existingRequest.status === "Active" ? "#059669" : "#d97706" }}>{existingRequest.status}</strong>
+                  </div>
+                  {existingRequest.plan?.toLowerCase() !== selectedPlan.id.toLowerCase() && (
+                    <div style={{ marginTop: "6px", fontSize: "12px", color: "var(--text-muted)" }}>
+                      Submitting below will update your subscription request to the <strong>{selectedPlan.name} Plan ({billing})</strong>.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {requestStatus === "idle" && (
+                <form className="request-form" onSubmit={handleSendRequest}>
+                  {/* Shop Name and Owner Name are removed. Showing ONLY Registered Email */}
+                  <div className="request-input-group">
+                    <label>Registered Email</label>
+                    <input
+                      type="email"
+                      className="request-input"
+                      placeholder="Enter technician email"
+                      value={shopDetails.email}
+                      onChange={(e) => {
+                        const newEmail = e.target.value;
+                        setShopDetails((prev) => ({ ...prev, email: newEmail }));
+                        checkExistingPlan(newEmail);
+                      }}
+                      required
+                    />
+                  </div>
+
+                  <p className="gateway-instructions" style={{ margin: "8px 0" }}>
+                    Click below to submit your subscription request. Admin will review and approve your access.
+                  </p>
+
+                  <button
+                    type="submit"
+                    className="pay-now-btn cursor-pointer"
+                    disabled={isSendingRequest}
+                  >
+                    {isSendingRequest
+                      ? "Sending Request..."
+                      : existingRequest && existingRequest.plan?.toLowerCase() !== selectedPlan.id.toLowerCase()
+                      ? `Update Request to ${selectedPlan.name}`
+                      : "Send Request"}
+                  </button>
+                </form>
+              )}
+
+              {requestStatus === "pending" && (
+                <div className="request-pending-box">
+                  <span className="request-pulse-badge">
+                    ● Pending Admin Approval
+                  </span>
+                  <p className="request-pending-text">
+                    Your subscription request for <strong>{selectedPlan.name} Plan</strong> has been submitted to Admin.
+                  </p>
+                  <p className="text-xs text-slate-400 m-0">
+                    Once Admin clicks <strong>Approve</strong> in the Admin Panel under <strong>Subscribed Shops</strong>, your plan will activate instantly.
+                  </p>
+                </div>
+              )}
+
+              <button className="back-btn cursor-pointer" onClick={resetFlow}>← Back to plans</button>
             </div>
           </div>
         )}
@@ -232,8 +472,12 @@ export default function SubscriptionPage() {
                 </div>
               </div>
 
-              <button type="button" className="return-home-btn" onClick={resetFlow}>
-                Back to Dashboard
+              <button
+                type="button"
+                className="return-home-btn cursor-pointer"
+                onClick={() => router.push('/mechanic-leads')}
+              >
+                See the details
               </button>
             </div>
           </div>

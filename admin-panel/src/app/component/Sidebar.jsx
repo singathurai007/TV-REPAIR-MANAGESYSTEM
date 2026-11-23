@@ -134,10 +134,24 @@ export default function Sidebar({ active = "dashboard" }) {
                             <Icon><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></Icon>
                             <span className="sb-label">Settings</span>
                         </Link>
-                        <Link href="/auth/admin" className="sb-item sb-item-danger sb-slide" style={{ '--i': 5 }} title="Log Out">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                if (typeof window !== 'undefined') {
+                                    localStorage.removeItem('admin_token');
+                                    sessionStorage.removeItem('admin_token');
+                                    localStorage.removeItem('admin_email');
+                                    sessionStorage.removeItem('admin_email');
+                                    window.location.href = '/auth/admin';
+                                }
+                            }}
+                            className="sb-item sb-item-danger sb-slide w-full text-left"
+                            style={{ '--i': 5 }}
+                            title="Log Out"
+                        >
                             <Icon><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></Icon>
                             <span className="sb-label">Log Out</span>
-                        </Link>
+                        </button>
                     </div>
                 </nav>
             </aside>

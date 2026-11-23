@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, Suspense } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import ThemeSwitcher from '@/component/theme-toggle';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { resetPassword } from '@/lib/api';
+import { useRouter, useSearchParams, notFound } from 'next/navigation';
+import { resetPassword, verifyResetToken } from '@/lib/api';
 
 // Small reusable eye icon (show / hide password)
 function EyeIcon({ open }) {
@@ -36,6 +36,10 @@ function ForgotPasswordContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
 
+  const isValidFormat = Boolean(token && /^[a-f0-9]{64}$/.test(token));
+  const [isValidating, setIsValidating] = useState(() => isValidFormat);
+  const [isInvalidOrExpired, setIsInvalidOrExpired] = useState(() => !isValidFormat);
+
   const [user, setUser] = useState({
     password: '',
     confirmPassword: '',
@@ -46,6 +50,45 @@ function ForgotPasswordContent() {
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+      return;
+    }
+
+    let active = true;
+    verifyResetToken(token)
+      .then(() => {
+        if (active) {
+          setIsValidating(false);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setIsInvalidOrExpired(true);
+          setIsValidating(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [token]);
+
+  if (isInvalidOrExpired) {
+    notFound();
+  }
+
+  if (isValidating) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#070b14] text-white">
+        <div className="flex flex-col items-center gap-3">
+          <span className="auth-spinner h-8 w-8 border-4 border-red-500 border-t-transparent" />
+          <p className="text-sm font-medium text-slate-300">Verifying reset link...</p>
+        </div>
+      </div>
+    );
+  }
 
   // Compute password strength (0 to 100)
   const getPasswordStrength = (pass) => {
@@ -78,8 +121,8 @@ function ForgotPasswordContent() {
 
     if (!user.password) {
       newErrors.password = 'New password is required';
-    } else if (user.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+    } else if (user.password.length < 8) {
+      newErrors.password = 'Password must be at least 8 characters';
     }
 
     if (!user.confirmPassword) {

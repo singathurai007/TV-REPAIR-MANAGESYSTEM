@@ -17,6 +17,20 @@ function clean(input) {
   const out = {};
   if ('name' in input) out.name = String(input.name).trim().slice(0, 60);
   if ('tagline' in input) out.tagline = String(input.tagline).trim().slice(0, 120);
+  if ('subtext' in input) out.subtext = String(input.subtext).trim().slice(0, 120);
+  if ('monthlyPrice' in input) {
+    const v = String(input.monthlyPrice).trim();
+    out.monthlyPrice = v.startsWith('$') ? v : `$${v}`;
+  }
+  if ('yearlyPrice' in input) {
+    const v = String(input.yearlyPrice).trim();
+    out.yearlyPrice = v.startsWith('$') ? v : `$${v}`;
+  }
+  if ('originalPrice' in input) {
+    const v = String(input.originalPrice).trim();
+    out.originalPrice = v ? (v.startsWith('$') ? v : `$${v}`) : '';
+  }
+  if ('buttonText' in input) out.buttonText = String(input.buttonText).trim().slice(0, 30);
   if ('price' in input) out.price = Math.max(0, Number(input.price) || 0);
   if ('leads' in input) out.leads = String(input.leads).trim().slice(0, 20) || '0';
   if ('unit' in input) out.unit = String(input.unit).trim().slice(0, 20);

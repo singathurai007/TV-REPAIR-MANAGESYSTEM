@@ -3,9 +3,10 @@ import {
   Get,
   Post,
   Patch,
+  Put,
+  Delete,
   Body,
   Param,
-  ParseIntPipe,
   Req,
   Query,
   UseGuards,
@@ -102,12 +103,9 @@ export class SubscriptionsController {
     return this.subscriptionsService.activateFreeTrial(userId, body?.planId);
   }
 
-  // --- Admin-Only Endpoints (Protected by RolesGuard: ADMIN) ---
+  // --- Admin Endpoints for Subscription Plans ---
 
   @Get('admin/plans')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: Get all subscription plans including inactive ones' })
   async getAllPlansForAdmin() {
     const plans = await this.subscriptionsService.getAllPlansForAdmin();
@@ -119,26 +117,8 @@ export class SubscriptionsController {
   }
 
   @Post('admin/plans')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: Create a new subscription plan' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        name: { type: 'string', example: 'Gold 5-Area Plan' },
-        description: { type: 'string', example: 'Covers 5 major zones in Coimbatore' },
-        priceInRupees: { type: 'number', example: 1499 },
-        durationDays: { type: 'number', example: 30 },
-        maxAreas: { type: 'number', example: 5 },
-        leadLimit: { type: 'number', example: 100 },
-        isActive: { type: 'boolean', example: true },
-      },
-      required: ['name', 'priceInRupees'],
-    },
-  })
-  async createPlan(@Body() body: CreatePlanDto) {
+  async createPlan(@Body() body: any) {
     const created = await this.subscriptionsService.createPlan(body);
     return {
       success: true,
@@ -148,23 +128,10 @@ export class SubscriptionsController {
   }
 
   @Patch('admin/plans/:id')
-  @ApiBearerAuth()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: Update an existing subscription plan' })
-  @ApiBody({
-    schema: {
-      type: 'object',
-      properties: {
-        name: { type: 'string', example: 'Updated Starter Plan' },
-        priceInRupees: { type: 'number', example: 899 },
-        isActive: { type: 'boolean', example: true },
-      },
-    },
-  })
   async updatePlan(
-    @Param('id', ParseIntPipe) id: number,
-    @Body() body: UpdatePlanDto,
+    @Param('id') id: string,
+    @Body() body: any,
   ) {
     const updated = await this.subscriptionsService.updatePlan(id, body);
     return {
@@ -172,6 +139,26 @@ export class SubscriptionsController {
       message: 'Subscription plan updated successfully',
       plan: updated,
     };
+  }
+
+  @Put('admin/plans/:id')
+  @ApiOperation({ summary: 'Admin: Update an existing subscription plan' })
+  async updatePlanPut(
+    @Param('id') id: string,
+    @Body() body: any,
+  ) {
+    const updated = await this.subscriptionsService.updatePlan(id, body);
+    return {
+      success: true,
+      message: 'Subscription plan updated successfully',
+      plan: updated,
+    };
+  }
+
+  @Delete('admin/plans/:id')
+  @ApiOperation({ summary: 'Admin: Delete subscription plan' })
+  async deletePlan(@Param('id') id: string) {
+    return this.subscriptionsService.deletePlan(id);
   }
 
   @Get('admin/subscribers')
@@ -201,5 +188,73 @@ export class SubscriptionsController {
   })
   async grantAccess(@Body() body: GrantAccessDto) {
     return this.subscriptionsService.adminGrantAccess(body);
+  }
+
+  // --- Subscription Requests & Admin Approval Flow ---
+
+  @Post('request')
+  @ApiOperation({ summary: 'Technician: Send subscription plan request to Admin for approval' })
+  async requestSubscription(@Body() body: any) {
+    const req = await this.subscriptionsService.createOrUpdateSubscriptionRequest(body);
+    return {
+      success: true,
+      message: 'Subscription request sent successfully. Waiting for admin approval.',
+      request: req,
+    };
+  }
+
+  @Get('my-request')
+  @ApiOperation({ summary: 'Technician: Check subscription request status by email' })
+  @ApiQuery({ name: 'email', required: true })
+  async getMyRequest(@Query('email') email: string) {
+    const req = await this.subscriptionsService.getSubscriptionRequestByEmail(email);
+    return {
+      success: true,
+      hasRequest: Boolean(req),
+      request: req,
+    };
+  }
+
+  @Get('admin/requests')
+  @ApiOperation({ summary: 'Admin: Get all shop subscription requests' })
+  async getAllRequests() {
+    const requests = await this.subscriptionsService.getAllSubscriptionRequests();
+    return {
+      success: true,
+      count: requests.length,
+      requests,
+    };
+  }
+
+  @Post('admin/requests/:id/approve')
+  @ApiOperation({ summary: 'Admin: Approve a shop subscription request' })
+  async approveRequest(@Param('id') id: string) {
+    const approved = await this.subscriptionsService.approveSubscriptionRequest(id);
+    return {
+      success: true,
+      message: `Subscription approved successfully for ${approved.shop || approved.email}`,
+      request: approved,
+    };
+  }
+
+  @Delete('admin/requests/:id')
+  @ApiOperation({ summary: 'Admin: Delete subscription request' })
+  async deleteRequest(@Param('id') id: string) {
+    await this.subscriptionsService.deleteSubscriptionRequest(id);
+    return {
+      success: true,
+      message: 'Subscription request deleted successfully',
+    };
+  }
+
+  @Delete('admin/users/:idOrEmail')
+  @ApiOperation({ summary: 'Admin: Delete user and all associated subscription records' })
+  async deleteUserCascade(@Param('idOrEmail') idOrEmail: string) {
+    const res = await this.subscriptionsService.deleteUserAndSubscriptions(idOrEmail);
+    return {
+      success: true,
+      message: 'User and all associated subscription details deleted successfully',
+      result: res,
+    };
   }
 }

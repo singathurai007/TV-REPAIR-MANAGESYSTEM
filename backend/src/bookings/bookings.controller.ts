@@ -127,6 +127,13 @@ export class BookingsController {
     if (criteria.userId || criteria.email) {
       return this.bookingsService.getShopOwnerLeads(criteria);
     }
+
+    // Safety: If called from mechanic-leads page fallback, do NOT leak unassigned leads
+    const referer = String(req.headers['referer'] || req.headers['origin'] || '');
+    if (referer.includes('mechanic-leads') || (referer.includes('localhost:3001') && !area)) {
+      return [];
+    }
+
     return this.bookingsService.getAllBookings(area);
   }
 

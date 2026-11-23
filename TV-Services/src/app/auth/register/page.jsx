@@ -66,14 +66,14 @@ export default function Register() {
 
     if (!user.password) {
       newErrors.password = 'Password is required';
-    } else if (user.password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+    } else if (user.password.length < 8) {
+      newErrors.password = 'Password must be at least 8 characters';
     }
 
     if (user.confirmPassword && user.password !== user.confirmPassword) {
       newErrors.confirmPassword = 'Passwords do not match';
     }
-    if (user.password.length >= 6) {
+    if (user.password.length >= 8) {
       setPasswordfill(true)
     }
     return newErrors;
@@ -98,7 +98,12 @@ export default function Register() {
         password: user.password,
       });
       setIsSuccess(true);
-      moveOpt();
+      if (typeof window !== 'undefined') {
+        sessionStorage.setItem('verify_email', user.email.trim());
+      }
+      setTimeout(() => {
+        router.push(`/auth/verification?email=${encodeURIComponent(user.email.trim())}`);
+      }, 500);
     } catch (err) {
       const msg = err.message || 'Registration failed';
       setErrors({ general: msg });
@@ -131,7 +136,7 @@ export default function Register() {
       />
       <div className="auth-grid" aria-hidden="true" />
 
-      
+
       {/* Main Glassmorphic Two-Column Card */}
       <div className="auth-card min-h-[660px] max-w-[1040px] grid-cols-[1.05fr_1.15fr] animate-[auth-fade-in_0.4s_ease-out] max-[700px]:min-h-0 max-[700px]:max-w-[520px] max-[700px]:grid-cols-1 max-[520px]:rounded-[20px]">
         <div className="auth-toggle-slot"><ThemeSwitcher /></div>
@@ -336,7 +341,7 @@ export default function Register() {
                 </>
               ) : (
                 <>
-                  {passwordfill ? <span onClick={moveOpt}>Send OTP</span> : <span >Register</span>}
+                  {passwordfill ? <span>Send OTP</span> : <span>Register</span>}
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                     <line x1="5" y1="12" x2="19" y2="12" />
                     <polyline points="12 5 19 12 12 19" />

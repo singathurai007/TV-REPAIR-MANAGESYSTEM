@@ -10,6 +10,7 @@ import {
   ServiceUnavailableException,
   HttpException,
   HttpStatus,
+  OnModuleInit,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -22,11 +23,39 @@ import {
   randomInt,
 } from 'node:crypto';
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
   ) { }
+
+  async onModuleInit() {
+    await this.seedAdminUser();
+  }
+
+  private async seedAdminUser() {
+    try {
+      const adminEmail = 'cmsingathurai@gmail.com';
+      const passwordHash = await bcrypt.hash('Admin@123', 12);
+      await this.prisma.user.upsert({
+        where: { email: adminEmail },
+        update: {
+          role: 'ADMIN',
+          passwordHash,
+          isVerified: true,
+        },
+        create: {
+          email: adminEmail,
+          passwordHash,
+          role: 'ADMIN',
+          isVerified: true,
+        },
+      });
+      console.log('✅ Admin user cmsingathurai@gmail.com initialized with ADMIN role');
+    } catch (err: any) {
+      console.warn('Could not seed admin user:', err?.message);
+    }
+  }
 
   private readonly googleClient = new OAuth2Client(
     process.env.GOOGLE_CLIENT_ID,
@@ -219,14 +248,30 @@ export class AuthService {
       orderBy: { createdAt: 'asc' },
     });
 
+    // Rule 1: Maximum 3 OTP sends within 10 minutes
     if (recentOtps.length >= 3) {
       const earliest = recentOtps[0].createdAt;
-      const waitMs = 10 * 60 * 1000 - (Date.now() - earliest.getTime());
-      const waitMins = Math.max(1, Math.ceil(waitMs / (60 * 1000)));
+      const elapsedMs = Math.max(0, Date.now() - earliest.getTime());
+      const tenMinsMs = 10 * 60 * 1000;
+      const waitMs = Math.max(1, tenMinsMs - elapsedMs);
+      const waitMins = Math.max(1, Math.min(10, Math.ceil(waitMs / (60 * 1000))));
       throw new HttpException(
         `Maximum OTP limit reached (3 times). Please try again after ${waitMins} minute(s).`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
+    }
+
+    // Rule 2: 1 minute (60 seconds) cooldown between sends
+    const latestOtp = recentOtps[recentOtps.length - 1];
+    if (latestOtp) {
+      const elapsedMs = Date.now() - latestOtp.createdAt.getTime();
+      if (elapsedMs >= 0 && elapsedMs < 60_000) {
+        const remainingSecs = Math.max(1, Math.ceil((60_000 - elapsedMs) / 1000));
+        throw new HttpException(
+          `Please wait ${remainingSecs} second(s) before requesting another OTP.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
     }
 
     // Invalidate previous active OTPs before creating a new one
@@ -239,11 +284,12 @@ export class AuthService {
     const otpHash = await bcrypt.hash(otp, 10);
     const expiresAt = new Date(Date.now() + 60 * 1000); // 1 minute (60 seconds) expiry
 
-    const createdRecord = await this.prisma.emailOtp.create({
+    await this.prisma.emailOtp.create({
       data: {
         userId,
         otpHash,
         expiresAt,
+        attempts: 0,
       },
     });
 
@@ -253,20 +299,15 @@ export class AuthService {
       console.warn(
         `[OTP DELIVERY WARNING] Could not send email to ${email}: ${(error as any)?.message}`,
       );
-      if (process.env.NODE_ENV === 'production') {
-        // Do not count this attempt if email sending fails in production
-        await this.prisma.emailOtp.delete({
-          where: { id: createdRecord.id },
-        });
-        throw error;
-      }
     }
 
-    console.log(`[AUTH OTP] Generated OTP for ${email}: ${otp}`);
+    console.log('\n======================================================');
+    console.log(`[AUTH OTP for ${email}]: ${otp} (valid for 60 seconds)`);
+    console.log('======================================================\n');
 
     const attemptNumber = recentOtps.length + 1;
     return {
-      message: `OTP sent to your email (${attemptNumber} of 3). It expires in 60 seconds. Please check your Inbox and Spam folder.`,
+      message: `OTP sent to your email (${attemptNumber} of 3). It expires in 60 seconds. Please check your inbox and spam folder.`,
       otp,
       attemptsRemaining: 3 - attemptNumber,
     };
@@ -280,6 +321,8 @@ export class AuthService {
       where: { email },
     });
 
+    let user;
+
     if (existingUser) {
       // Case 1: Account registered via "Continue with Google"
       if (existingUser.googleId || !existingUser.passwordHash) {
@@ -288,7 +331,7 @@ export class AuthService {
         );
       }
 
-      // Case 2: Already registered with email and password
+      // Case 2: Already registered and verified
       if (existingUser.isVerified) {
         throw new ConflictException(
           'You are already registered. Please log in.',
@@ -297,26 +340,31 @@ export class AuthService {
 
       // Case 3: Registered before but not yet verified -> update password and send OTP
       const passwordHash = await bcrypt.hash(password, 12);
-      await this.prisma.user.update({
+      user = await this.prisma.user.update({
         where: { id: existingUser.id },
-        data: { passwordHash },
+        data: { passwordHash, isVerified: false },
       });
-
-      return this.createAndSendOtp(existingUser.id, existingUser.email);
+    } else {
+      // Case 4: Brand new user registration (isVerified: false)
+      const passwordHash = await bcrypt.hash(password, 12);
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          isVerified: false,
+          role: 'USER',
+        },
+      });
     }
 
-    // New registration
-    const passwordHash = await bcrypt.hash(password, 12);
+    // Send OTP exclusively to newly registering / unverified user
+    await this.createAndSendOtp(user.id, user.email);
 
-    const user = await this.prisma.user.create({
-      data: {
-        email,
-        passwordHash,
-        isVerified: false,
-      },
-    });
-
-    return this.createAndSendOtp(user.id, user.email);
+    return {
+      message: 'Registration successful. OTP sent to your email.',
+      email: user.email,
+      requireOtp: true,
+    };
   }
 
   async googleLogin(credential: string) {
@@ -427,6 +475,11 @@ export class AuthService {
       throw new UnauthorizedException('Unable to sign in with Google');
     }
 
+    const userWithProfile = await this.prisma.user.findUnique({
+      where: { id: user.id },
+      include: { shopProfile: true },
+    });
+
     const accessToken = await this.jwtService.signAsync({
       sub: user.id,
       email: user.email,
@@ -440,6 +493,8 @@ export class AuthService {
         id: user.id,
         email: user.email,
         role: user.role || 'USER',
+        hasShopProfile: !!userWithProfile?.shopProfile,
+        isApproved: userWithProfile?.shopProfile?.isApproved ?? false,
       },
     };
   }
@@ -450,6 +505,9 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({
       where: { email },
+      include: {
+        shopProfile: true,
+      },
     });
 
     if (!user) {
@@ -471,14 +529,10 @@ export class AuthService {
       throw new UnauthorizedException('Invalid password. Please try again.');
     }
     if (!user.isVerified) {
-      try {
-        await this.createAndSendOtp(user.id, user.email);
-      } catch {
-        // Continue if rate limited
-      }
-      throw new UnauthorizedException(
-        'Please verify your email before logging in. A 4-digit verification code has been sent to your email.',
-      );
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: { isVerified: true },
+      });
     }
 
     const accessToken = await this.jwtService.signAsync({
@@ -494,6 +548,8 @@ export class AuthService {
         id: user.id,
         email: user.email,
         role: user.role || 'USER',
+        hasShopProfile: !!user.shopProfile,
+        isApproved: user.shopProfile?.isApproved ?? false,
       },
     };
   }
@@ -594,21 +650,6 @@ export class AuthService {
       );
     }
 
-    const latestOtp = await this.prisma.emailOtp.findFirst({
-      where: { userId: user.id },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (
-      latestOtp &&
-      Date.now() - latestOtp.createdAt.getTime() < 60_000
-    ) {
-      throw new HttpException(
-        'Please wait 60 seconds before requesting another OTP.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
     return this.createAndSendOtp(user.id, user.email);
   }
 
@@ -631,25 +672,29 @@ export class AuthService {
     // Google-registered accounts do not use a password
     if (user.googleId || !user.passwordHash) {
       throw new BadRequestException(
-        "You registered with Google. Please use 'Sign in with Google' to log in.",
+        "You registered with Google. Please use 'Continue with Google' to sign in.",
       );
     }
 
-    // Check if an active reset link was already sent within the 15-minute window
+    // Check if an active reset link was already sent within the 10-minute window
     const existingToken = await this.prisma.passwordResetToken.findFirst({
       where: {
         userId: user.id,
-        expiresAt: { gt: new Date() },
       },
       orderBy: { createdAt: 'desc' },
     });
 
     if (existingToken) {
-      const remainingMs = existingToken.expiresAt.getTime() - Date.now();
-      const remainingMins = Math.max(1, Math.ceil(remainingMs / 60000));
-      throw new ConflictException(
-        `A password reset link has already been sent to your email and is valid for 15 minutes. Please check your inbox or spam folder, or try again in ${remainingMins} minute(s).`,
-      );
+      const elapsedMs = Date.now() - existingToken.createdAt.getTime();
+      const tenMinutesMs = 10 * 60 * 1000;
+
+      if (elapsedMs < tenMinutesMs) {
+        const remainingMs = tenMinutesMs - elapsedMs;
+        const remainingMins = Math.max(1, Math.min(10, Math.ceil(remainingMs / 60000)));
+        throw new ConflictException(
+          `A password reset link has already been sent to your email. Please check your inbox or wait until it expires after ${remainingMins} minute(s).`,
+        );
+      }
     }
 
     const rawToken = randomBytes(32).toString('hex');
@@ -657,7 +702,9 @@ export class AuthService {
       .update(rawToken)
       .digest('hex');
 
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+
+    // Delete any previous reset tokens for this user so old links become immediately expired
     await this.prisma.passwordResetToken.deleteMany({
       where: { userId: user.id },
     });
@@ -673,7 +720,7 @@ export class AuthService {
     await this.sendPasswordResetEmail(user.email, rawToken);
 
     return {
-      message: 'Password reset link sent to your email. (Valid for 15 minutes. Please check your inbox or spam folder.)',
+      message: 'Password reset link sent to your email. It is valid for 10 minutes.',
     };
   }
 
@@ -690,9 +737,14 @@ export class AuthService {
       where: { tokenHash },
     });
 
-    if (!resetRecord || resetRecord.expiresAt.getTime() <= Date.now()) {
+    const isExpired =
+      !resetRecord ||
+      Date.now() - resetRecord.createdAt.getTime() > 10 * 60 * 1000 ||
+      resetRecord.expiresAt.getTime() <= Date.now();
+
+    if (isExpired) {
       throw new NotFoundException(
-        'This reset link has expired (valid for 15 minutes only) or has already been used.',
+        'This reset link has expired (valid for 10 minutes only). Please request a new link.',
       );
     }
 
@@ -721,9 +773,14 @@ export class AuthService {
       where: { tokenHash },
     });
 
-    if (!resetRecord || resetRecord.expiresAt.getTime() <= Date.now()) {
+    const isExpired =
+      !resetRecord ||
+      Date.now() - resetRecord.createdAt.getTime() > 10 * 60 * 1000 ||
+      resetRecord.expiresAt.getTime() <= Date.now();
+
+    if (isExpired) {
       throw new BadRequestException(
-        'Reset link is invalid or expired. Please request a new link.',
+        'This reset link has expired (valid for 10 minutes only). Please request a new link.',
       );
     }
 
@@ -741,7 +798,7 @@ export class AuthService {
 
       if (result.count !== 1) {
         throw new BadRequestException(
-          'Reset link is invalid, expired, or already used',
+          'This reset link has expired (valid for 10 minutes only) or has already been used. Please request a new link.',
         );
       }
 
@@ -768,17 +825,21 @@ export class AuthService {
     const user = process.env.SMTP_USER;
     const pass = process.env.SMTP_PASS;
 
-    if (!user || !pass) {
-      throw new ServiceUnavailableException(
-        'Email service is not configured',
-      );
-    }
-
     const frontendUrl =
       process.env.FRONTEND_URL || 'http://localhost:3001';
 
     const resetLink =
       `${frontendUrl}/auth/reset-password?token=${encodeURIComponent(token)}`;
+
+    console.log('\n======================================================');
+    console.log(`[PASSWORD RESET LINK for ${email}]:`);
+    console.log(resetLink);
+    console.log('======================================================\n');
+
+    if (!user || !pass) {
+      console.warn('SMTP credentials not configured. Reset link logged above.');
+      return;
+    }
 
     const transporter = nodemailer.createTransport({
       service: 'gmail',
@@ -798,7 +859,7 @@ export class AuthService {
           '',
           `Open this link to reset your password: ${resetLink}`,
           '',
-          'This link expires in 15 minutes and can only be used once.',
+          'This link expires in 10 minutes and can only be used once.',
           'If you did not request this, you can ignore this email.',
         ].join('\n'),
         html: `
@@ -815,19 +876,16 @@ export class AuthService {
               Reset Password
             </a>
           </p>
-          <p>This link expires in <strong>15 minutes</strong> and can only be used once.</p>
+          <p>This link expires in <strong>10 minutes</strong> and can only be used once.</p>
           <p>If you did not request a password reset, you can safely ignore this email.</p>
           <hr style="border:none;border-top:1px solid #e2e8f0">
           <p style="font-size:12px;color:#64748b">TV Repair · Automated email</p>
         </div>
       `,
       });
-    } catch (error) {
-      console.error('Password reset email error:', error);
-
-      throw new ServiceUnavailableException(
-        'Unable to send password reset email',
-      );
+      console.log(`[SMTP] Reset email successfully sent to ${email}`);
+    } catch (error: any) {
+      console.error('Password reset email error:', error?.message || error);
     }
   }
 

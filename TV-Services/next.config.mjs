@@ -15,6 +15,14 @@ const nextConfig = {
       },
     },
   },
+  async rewrites() {
+    return [
+      {
+        source: "/subscription",
+        destination: "/Subscription",
+      },
+    ];
+  },
 };
 
 export default nextConfig;

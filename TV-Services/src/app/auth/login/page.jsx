@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '../../../component/theme-toggle';
 import GoogleAuthButton from '../../../component/GoogleAuthButton';
-import { loginUser } from '../../../lib/api';
+import { loginUser, getShopProfile } from '../../../lib/api';
 
 export default function Login() {
   const router = useRouter();
@@ -48,8 +48,8 @@ export default function Login() {
     // Password validation
     if (!user.password.trim()) {
       validationErrors.password = 'Password is required';
-    } else if (user.password.length < 6) {
-      validationErrors.password = 'Password must be at least 6 characters';
+    } else if (user.password.length < 8) {
+      validationErrors.password = 'Password must be at least 8 characters';
     }
 
     return validationErrors;
@@ -68,13 +68,37 @@ export default function Login() {
     setErrors({});
 
     try {
-      await loginUser({ email: user.email.trim(), password: user.password });
+      const data = await loginUser({ email: user.email.trim(), password: user.password });
       setIsSuccess(true);
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('auth_user_email', user.email.trim());
       }
+
+      // Check shop profile and admin approval status
+      let hasShop = data?.user?.hasShopProfile;
+      let isApproved = data?.user?.isApproved;
+
+      if (hasShop === undefined) {
+        try {
+          const profile = await getShopProfile(user.email.trim());
+          hasShop = !!profile?.isAlreadyRegistered;
+          isApproved = !!profile?.isApproved;
+        } catch {
+          // fallback
+        }
+      }
+
       setTimeout(() => {
-        router.push('/profile-setup');
+        if (!hasShop) {
+          // Step 1: Shop setup not yet filled -> go to profile-setup
+          router.push('/profile-setup');
+        } else if (!isApproved) {
+          // Step 2: Shop setup filled but NOT approved by admin yet -> Access Denied page!
+          router.push('/admin-aces');
+        } else {
+          // Step 3: Admin approved -> go to Subscription pricing page!
+          router.push('/Subscription');
+        }
       }, 500);
     } catch (err) {
       const msg = err.message || 'Login failed';

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GOOGLE_CLIENT_ID, googleLogin } from '../lib/api';
+import { GOOGLE_CLIENT_ID, googleLogin, getShopProfile } from '../lib/api';
 
 export default function GoogleAuthButton({
   onError,
@@ -48,7 +48,6 @@ export default function GoogleAuthButton({
       const client = window.google.accounts.oauth2.initTokenClient({
         client_id: GOOGLE_CLIENT_ID,
         scope: 'email profile openid',
-        prompt: 'select_account',
         callback: async (tokenResponse) => {
           if (tokenResponse.error) {
             setLoading(false);
@@ -60,11 +59,28 @@ export default function GoogleAuthButton({
 
           if (tokenResponse.access_token) {
             try {
-              await googleLogin({ credential: tokenResponse.access_token });
+              const data = await googleLogin({ credential: tokenResponse.access_token });
               if (onSuccess) {
-                onSuccess();
+                onSuccess(data);
               } else {
-                router.push('/profile-setup');
+                let hasShop = data?.user?.hasShopProfile;
+                let isApproved = data?.user?.isApproved;
+
+                if (hasShop === undefined) {
+                  try {
+                    const profile = await getShopProfile(data?.user?.email);
+                    hasShop = !!profile?.isAlreadyRegistered;
+                    isApproved = !!profile?.isApproved;
+                  } catch {}
+                }
+
+                if (!hasShop) {
+                  router.push('/profile-setup');
+                } else if (!isApproved) {
+                  router.push('/admin-aces');
+                } else {
+                  router.push('/Subscription');
+                }
               }
             } catch (apiErr) {
               if (onError) onError(apiErr.message || 'Google sign-in failed');
@@ -77,7 +93,7 @@ export default function GoogleAuthButton({
         },
       });
 
-      client.requestAccessToken({ prompt: 'select_account' });
+      client.requestAccessToken();
     } catch (err) {
       setLoading(false);
       if (onError) onError(err.message || 'Unable to open Google Sign-In');

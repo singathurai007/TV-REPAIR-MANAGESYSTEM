@@ -500,3 +500,241 @@
     padding-top: 90px;
   }
 }
+
+/* --- Request & Pending States --- */
+.request-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  margin: 16px 0;
+}
+
+.request-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.request-input-group label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.request-input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+.request-pending-box {
+  width: 100%;
+  background: color-mix(in srgb, #f59e0b 10%, var(--bg-surface-2));
+  border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent);
+  border-radius: 12px;
+  padding: 16px;
+  margin: 16px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.request-pulse-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f59e0b;
+  color: white;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  animation: pulse-glow 2s infinite ease-in-out;
+}
+
+@keyframes pulse-glow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(0.98); }
+}
+
+.request-pending-text {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  margin: 0;
+}
+
+.request-help-text {
+  font-size: 11px;
+  color: var(--text-muted, #64748b);
+  margin-top: 4px;
+  line-height: 1.3;
+}
+
+/* --- Top Applied Plan Banner (Plans View) --- */
+.top-applied-banner {
+  width: 100%;
+  max-width: 860px;
+  background: var(--bg-surface-2, #f8fafc);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 999px;
+  padding: 8px 18px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.tab-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.tab-icon {
+  font-size: 14px;
+}
+
+.status-chip {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.chip-active {
+  background: color-mix(in srgb, #10b981 18%, transparent);
+  color: #10b981;
+  border: 1px solid color-mix(in srgb, #10b981 40%, transparent);
+}
+
+.chip-pending {
+  background: color-mix(in srgb, #f59e0b 18%, transparent);
+  color: #f59e0b;
+  border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
+}
+
+/* Card Applied Badge */
+.sub-card.card-is-applied {
+  border-color: #3b82f6;
+  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.15);
+}
+
+.applied-plan-badge {
+  background: #3b82f6;
+  color: white;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 4px 0;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* --- Informative Already Applied Alert in Modal --- */
+.ep-alert {
+  width: 100%;
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.ep-alert.ep-pending {
+  background: color-mix(in srgb, #f59e0b 10%, var(--bg-surface-2, #fff));
+  border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent);
+}
+
+.ep-alert.ep-active {
+  background: color-mix(in srgb, #10b981 10%, var(--bg-surface-2, #fff));
+  border: 1px solid color-mix(in srgb, #10b981 35%, transparent);
+}
+
+.ep-alert.ep-switch {
+  background: color-mix(in srgb, #3b82f6 10%, var(--bg-surface-2, #fff));
+  border: 1px solid color-mix(in srgb, #3b82f6 35%, transparent);
+}
+
+.ep-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ep-badge {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.ep-pending .ep-badge {
+  color: #d97706;
+}
+
+.ep-active .ep-badge {
+  color: #059669;
+}
+
+.ep-switch .ep-badge {
+  color: #2563eb;
+}
+
+.ep-amount {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ep-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ep-text {
+  font-size: 13px;
+  color: var(--text-primary);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.ep-status-name {
+  color: #d97706;
+}
+
+.ep-active .ep-status-name {
+  color: #059669;
+}
+
+.ep-subtext {
+  font-size: 12px;
+  color: var(--text-secondary, #64748b);
+  margin: 0;
+  line-height: 1.4;
+}

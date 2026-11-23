@@ -86,18 +86,94 @@ export default function MechanicLeadsPage() {
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(() => new Set(['L-1001'])); // expanded rows
 
-  // Replace with your API call, e.g. fetch('/leads/mine') -> setLeads(data.leads)
+  // Load real leads from Prisma database (deduplicating repeat entries by phone number)
   const loadLeads = async () => {
     setRefreshing(true);
     try {
-      // const res = await fetch('http://localhost:3000/leads/mine', { headers: { Authorization: `Bearer ${token}` } });
-      // if (res.ok) setLeads((await res.json()).leads);
-      await new Promise((r) => setTimeout(r, 500));
+      const res = await fetch('http://localhost:3000/bookings').catch(() => null);
+      if (res && res.ok) {
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : (data?.leads || []);
+        if (list.length > 0) {
+          const seen = new Set();
+          const unique = [];
+          for (const item of list) {
+            const cleanPhone = (item.mobile || item.phone || '').replace(/\D/g, '');
+            const key = cleanPhone || `id-${item.id}`;
+            if (!seen.has(key)) {
+              seen.add(key);
+              unique.push({
+                id: `L-${1000 + item.id}`,
+                name: item.name || item.fullName || 'Customer',
+                phone: item.mobile || item.phone || '',
+                area: item.area || 'Coimbatore',
+                city: 'Coimbatore',
+                tv: item.brand || 'LED TV',
+                service: item.service || item.serviceType || 'TV Repair',
+                issue: item.issue || 'No Display',
+                date: item.prefDate || 'Today',
+                slot: item.prefTime || '10:00 AM',
+                status: item.status || 'New',
+                message: item.issue || 'Inquiry received for TV repair.',
+                notes: item.issue || '',
+              });
+            }
+          }
+          if (unique.length > 0) {
+            setLeads(unique);
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching leads from Prisma database:', err);
     } finally {
       setRefreshing(false);
     }
   };
-  useEffect(() => { loadLeads(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    let isMounted = true;
+    (async () => {
+      try {
+        const res = await fetch('http://localhost:3000/bookings').catch(() => null);
+        if (res && res.ok && isMounted) {
+          const data = await res.json();
+          const list = Array.isArray(data) ? data : (data?.leads || []);
+          if (list.length > 0) {
+            const seen = new Set();
+            const unique = [];
+            for (const item of list) {
+              const cleanPhone = (item.mobile || item.phone || '').replace(/\D/g, '');
+              const key = cleanPhone || `id-${item.id}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                unique.push({
+                  id: `L-${1000 + item.id}`,
+                  name: item.name || item.fullName || 'Customer',
+                  phone: item.mobile || item.phone || '',
+                  area: item.area || 'Coimbatore',
+                  city: 'Coimbatore',
+                  tv: item.brand || 'LED TV',
+                  service: item.service || item.serviceType || 'TV Repair',
+                  issue: item.issue || 'No Display',
+                  date: item.prefDate || 'Today',
+                  slot: item.prefTime || '10:00 AM',
+                  status: item.status || 'New',
+                  message: item.issue || 'Inquiry received for TV repair.',
+                  notes: item.issue || '',
+                });
+              }
+            }
+            if (unique.length > 0 && isMounted) {
+              setLeads(unique);
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching leads:', err);
+      }
+    })();
+    return () => { isMounted = false; };
+  }, []);
 
   const areas = useMemo(() => ['All', ...Array.from(new Set(leads.map((l) => l.area)))], [leads]);
   const services = useMemo(() => ['All', ...Array.from(new Set(leads.map((l) => l.service)))], [leads]);

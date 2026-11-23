@@ -1,56 +1,71 @@
 [
   {
     "id": "free",
-    "name": "Free Plan",
-    "tagline": "Get started with basic features",
-    "price": 0,
-    "leads": "5",
-    "unit": "per month",
-    "features": [
-      "Shop Profile",
-      "Basic Support",
-      "View Limited Leads"
-    ],
-    "active": true,
+    "name": "Free",
+    "monthlyPrice": "$500",
+    "yearlyPrice": "$0",
+    "subtext": "Forever free for individuals",
+    "buttonText": "Get started",
     "popular": false,
-    "icon": "crown",
-    "tone": "slate",
-    "sortOrder": 1
+    "active": true,
+    "features": [
+      "3 Exclusive Customer Leads"
+    ],
+    "originalPrice": ""
+  },
+  {
+    "id": "basic",
+    "name": "Basic",
+    "monthlyPrice": "$800",
+    "yearlyPrice": "$6.99",
+    "subtext": "one-time payment + Local taxes",
+    "buttonText": "Buy now",
+    "popular": false,
+    "active": true,
+    "features": [
+      "5 Exclusive Customer Leads",
+      "Income Tracking",
+      "Expense Tracking",
+      "Event Categorization"
+    ],
+    "originalPrice": ""
   },
   {
     "id": "pro",
-    "name": "Professional Plan",
-    "tagline": "Grow your business",
-    "price": 499,
-    "leads": "100",
-    "unit": "per month",
-    "features": [
-      "All Free Features",
-      "Priority Support",
-      "Advanced Analytics"
-    ],
-    "active": true,
+    "name": "Pro",
+    "originalPrice": "$46.99",
+    "monthlyPrice": "$34.99",
+    "yearlyPrice": "$26.99",
+    "subtext": "one-time payment + Local taxes",
+    "buttonText": "Buy now",
     "popular": true,
-    "icon": "crown",
-    "tone": "red",
-    "sortOrder": 2
+    "active": true,
+    "features": [
+      "9 Exclusive Customer Leads",
+      "Smart AI Assistant",
+      "Income Tracking",
+      "Expense Tracking",
+      "Warranty Tracking",
+      "Subscription Tracking",
+      "Event Categorization"
+    ]
   },
   {
-    "id": "business",
-    "name": "Business Plan",
-    "tagline": "For high performing mechanics",
-    "price": 999,
-    "leads": "Unlimited",
-    "unit": "Leads",
-    "features": [
-      "All Features",
-      "Dedicated Support",
-      "Premium Features"
-    ],
-    "active": true,
+    "id": "starter",
+    "name": "Starter",
+    "monthlyPrice": "$21.99",
+    "yearlyPrice": "$16.99",
+    "subtext": "one-time payment + Local taxes",
+    "buttonText": "Buy now",
     "popular": false,
-    "icon": "diamond",
-    "tone": "blue",
-    "sortOrder": 3
+    "active": true,
+    "features": [
+      "7 Exclusive Customer Leads",
+      "Income Tracking",
+      "Expense Tracking",
+      "Warranty Tracking",
+      "Subscription Tracking",
+      "Event Categorization"
+    ]
   }
 ]
