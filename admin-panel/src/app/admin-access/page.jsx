@@ -4,6 +4,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
 import MobileTopBar from '@/app/component/MobileTopBar';
+import Pagination from '../component/Pagination';
 import Image from 'next/image';
 
 // Your TV logo (file inside the /public folder) and the app name shown in the mobile top bar.
@@ -11,49 +12,17 @@ import Image from 'next/image';
 const TV_LOGO = '/logo.png';
 const APP_TITLE = 'TV Repair';
 
-// Comprehensive mock data tailored for Customer, Mechanic, and Admin roles
-const INITIAL_USERS = [
-  {
-    id: 'USR-1001',
-    name: 'Alexander Wright',
-    email: 'alexander.w@apexmotors.com',
-    password: 'password123#',
-    phone: '+1 (555) 234-5678',
-    role: 'Mechanic',
-    shopName: 'Apex Motor Works',
-    accountStatus: 'Active',
-    verification: 'Approved',
-    joinedDate: '2026-01-15',
-  },
-  {
-    id: 'USR-1002',
-    name: 'Sarah Jenkins',
-    email: 'sarah.j@gmail.com',
-    password: 'securePass@88',
-    phone: '+1 (555) 345-6789',
-    role: 'Mechanic',
-    shopName: '—',
-    accountStatus: 'Active',
-    verification: 'Approved',
-    joinedDate: '2026-02-04',
-  },
-  {
-    id: 'USR-1003',
-    name: 'sam',
-    email: 'visionsam26@gmail.com',
-    password: 'sam123',
-    phone: '',
-    role: 'Admin',
-    shopName: '',
-    accountStatus: 'Active',
-    verification: '',
-    joinedDate: '2025-11-20',
-  }
+const RANGES = [
+  { key: '7d', label: '7 days', days: 7 },
+  { key: '30d', label: '30 days', days: 30 },
+  { key: '90d', label: '90 days', days: 90 },
 ];
 
 export default function AdminUserManagement() {
-  const [users, setUsers] = useState(INITIAL_USERS);
+  const [users, setUsers] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [range, setRange] = useState('30d');
+  const [nowTime, setNowTime] = useState(0);
 
   // Fetch real users, mechanics and leads directly from PostgreSQL backend
   useEffect(() => {
@@ -83,6 +52,7 @@ export default function AdminUserManagement() {
         console.error('Error fetching real admin data from backend:', error);
       } finally {
         setIsLoading(false);
+        setNowTime(Date.now());
       }
     }
 
@@ -153,9 +123,23 @@ export default function AdminUserManagement() {
       const matchesVerification =
         verificationFilter === 'All' || user.verification === verificationFilter;
 
-      return matchesSearch && matchesRole && matchesStatus && matchesVerification;
+      // Time Range Filter (7d / 30d / 90d)
+      let matchesRange = true;
+      if (range && nowTime) {
+        const days = RANGES.find((r) => r.key === range)?.days || 30;
+        const joined = user.joinedDate || user.createdAt;
+        if (joined) {
+          const userTime = new Date(joined).getTime();
+          if (!isNaN(userTime)) {
+            const diffDays = Math.floor((nowTime - userTime) / (24 * 60 * 60 * 1000));
+            matchesRange = diffDays >= 0 && diffDays <= days;
+          }
+        }
+      }
+
+      return matchesSearch && matchesRole && matchesStatus && matchesVerification && matchesRange;
     });
-  }, [users, searchQuery, roleFilter, statusFilter, verificationFilter]);
+  }, [users, searchQuery, roleFilter, statusFilter, verificationFilter, range, nowTime]);
 
   // Pagination calculation
   const totalUsers = filteredUsers.length;
@@ -174,11 +158,17 @@ export default function AdminUserManagement() {
     (verificationFilter !== 'All' ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0);
 
+  const handleRangeChange = (newRange) => {
+    setRange(newRange);
+    setCurrentPage(1);
+  };
+
   const resetFilters = () => {
     setSearchQuery('');
     setRoleFilter('All');
     setStatusFilter('All');
     setVerificationFilter('All');
+    setRange('30d');
     setCurrentPage(1);
   };
   // Edit User Handlers
@@ -284,12 +274,41 @@ export default function AdminUserManagement() {
     setIsDeleteModalOpen(true);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!currentUser) return;
+    const targetId = currentUser.email || currentUser.dbId || currentUser.id;
+
+    try {
+      const token =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token')
+          : null;
+
+      // Permanently delete user from PostgreSQL / Prisma backend (cascades to shopProfile, subscriptions, tokens)
+      await fetch(`http://localhost:3000/shop-profile/admin/users/${encodeURIComponent(targetId)}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+
+      // Also clean up subscription requests JSON
+      await fetch(`http://localhost:3000/subscriptions/admin/users/${encodeURIComponent(targetId)}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      }).catch(() => {});
+    } catch (err) {
+      console.warn('Backend permanent delete error:', err);
+    }
+
     setUsers((prev) => prev.filter((u) => u.id !== currentUser.id));
     setSelectedUserIds((prev) => prev.filter((id) => id !== currentUser.id));
     setIsDeleteModalOpen(false);
-    showToast(`User ${currentUser.name} has been removed.`, 'warning');
+    showToast(`User ${currentUser.name} has been permanently deleted.`, 'warning');
     setCurrentUser(null);
   };
 
@@ -331,14 +350,42 @@ export default function AdminUserManagement() {
   };
 
   // Bulk actions
-  const handleBulkDelete = () => {
+  const handleBulkDelete = async () => {
     if (
       window.confirm(
-        `Are you sure you want to delete ${selectedUserIds.length} selected users?`
+        `Are you sure you want to permanently delete ${selectedUserIds.length} selected users?`
       )
     ) {
+      const token =
+        typeof window !== 'undefined'
+          ? localStorage.getItem('admin_token') || sessionStorage.getItem('admin_token')
+          : null;
+
+      const usersToDelete = users.filter((u) => selectedUserIds.includes(u.id));
+      for (const u of usersToDelete) {
+        const targetId = u.email || u.dbId || u.id;
+        try {
+          await fetch(`http://localhost:3000/shop-profile/admin/users/${encodeURIComponent(targetId)}`, {
+            method: 'DELETE',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          });
+          await fetch(`http://localhost:3000/subscriptions/admin/users/${encodeURIComponent(targetId)}`, {
+            method: 'DELETE',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+          }).catch(() => {});
+        } catch (err) {
+          console.warn('Backend delete error for user:', targetId, err);
+        }
+      }
+
       setUsers((prev) => prev.filter((u) => !selectedUserIds.includes(u.id)));
-      showToast(`Deleted ${selectedUserIds.length} users successfully.`, 'warning');
+      showToast(`Permanently deleted ${selectedUserIds.length} users successfully.`, 'warning');
       setSelectedUserIds([]);
     }
   };
@@ -482,13 +529,26 @@ export default function AdminUserManagement() {
                 </svg>
                 <span>Add New User</span>
               </button>
+
+              <div className="dash-seg" role="group" aria-label="Time range">
+                {RANGES.map((r) => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    data-active={range === r.key}
+                    aria-pressed={range === r.key}
+                    onClick={() => handleRangeChange(r.key)}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
               {/* on mobile this one is hidden by CSS: the top bar has its own toggle */}
               <div className="auth-toggle-slot ml-2 pr-2"><ThemeSwitcher /></div>
               <div className="as-top as-in" >
                 <div className="as-top-right">
                   <div className="as-user">
                     <span className="as-avatar">AD</span>
-                    <div><strong>Admin</strong><small>Super Admin</small></div>
                   </div>
                 </div>
               </div>
@@ -554,10 +614,10 @@ export default function AdminUserManagement() {
           </div>
 
           {/* Filter and Search Toolbar */}
-          <div className="um-card p-4 sm:p-5 space-y-4">
+          <div className="um-card p-4 sm:p-5 space-y-5 ">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
               {/* Search Input: Name, Email, or Phone */}
-              <div className="lg:col-span-5 relative">
+              <div className="lg:col-span-5 relative" >
                 <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 dark:text-slate-500">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -572,7 +632,7 @@ export default function AdminUserManagement() {
                   }}
                   placeholder="Search by name, email, or phone..."
                   className="um-input um-input-sm !pl-10 !pr-9"
-                />
+                /> 
                 {searchQuery && (
                   <button
                     type="button"
@@ -588,9 +648,6 @@ export default function AdminUserManagement() {
 
               {/* Filter: Role (All / Customer / Mechanic / Admin) */}
               <div className="lg:col-span-2">
-                <label className="um-label um-label-caps">
-                  Role
-                </label>
                 <select
                   value={roleFilter}
                   onChange={(e) => {
@@ -607,9 +664,6 @@ export default function AdminUserManagement() {
 
               {/* Filter: Account Status (All / Active / Blocked) */}
               <div className="lg:col-span-2">
-                <label className="um-label um-label-caps">
-                  Account Status
-                </label>
                 <select
                   value={statusFilter}
                   onChange={(e) => {
@@ -626,9 +680,6 @@ export default function AdminUserManagement() {
 
               {/* Filter: Verification (All / Pending / Approved / Rejected) */}
               <div className="lg:col-span-2">
-                <label className="um-label um-label-caps">
-                  Verification
-                </label>
                 <select
                   value={verificationFilter}
                   onChange={(e) => {
@@ -644,24 +695,8 @@ export default function AdminUserManagement() {
                 </select>
               </div>
 
-              {/* Reset Filters CTA */}
-              <div className="lg:col-span-1 flex items-end">
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  disabled={activeFiltersCount === 0}
-                  title="Reset all filters"
-                  className={`w-full py-2.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${activeFiltersCount > 0
-                    ? 'border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 cursor-pointer'
-                    : 'border-slate-200 dark:border-slate-800 bg-slate-100/50 dark:bg-slate-800/40 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-60'
-                    }`}
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                  <span>Reset</span>
-                </button>
-              </div>
+            
+              
             </div>
 
             {/* Active Filter Pills Bar */}
@@ -746,19 +781,19 @@ export default function AdminUserManagement() {
 
           {/* User Table Responsive Card */}
           <div className="um-card overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[1150px]">
+            <div className="overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+              <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-slate-50/80 dark:bg-[#1c2333] text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-                    <th className="py-3.5 px-4">User</th>
-                    <th className="py-3.5 px-4">Email</th>
+                    <th className="py-3 px-3">User</th>
+                    <th className="py-3 px-3">Email</th>
                     {/* <th className="py-3.5 px-4">Leads</th> */}
-                    <th className="py-3.5 px-4">Phone</th>
-                    <th className="py-3.5 px-4">Role</th>
-                    <th className="py-3.5 px-4">Shop Name</th>
-                    <th className="py-3.5 px-4">Account Status</th>
-                    <th className="py-3.5 px-4">Verification</th>
-                    <th className="py-3.5 pr-5 pl-4 text-right">Actions</th>
+                    <th className="py-3 px-3">Phone</th>
+                    <th className="py-3 px-3">Role</th>
+                    <th className="py-3 px-3">Shop Name</th>
+                    <th className="py-3 px-3">Account Status</th>
+                    <th className="py-3 px-3">Verification</th>
+                    <th className="py-3 pr-4 pl-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
@@ -777,12 +812,12 @@ export default function AdminUserManagement() {
 
 
                           {/* User (Avatar + Name + ID) */}
-                          <td className="py-3.5 px-4">
-                            <div className="flex items-center gap-3">
+                          <td className="py-3 px-3">
+                            <div className="flex items-center gap-2.5">
                               <div
-                                className={`w-9 h-9 rounded-xl bg-gradient-to-tr ${getAvatarGradient(
+                                className={`w-8 h-8 rounded-lg bg-gradient-to-tr ${getAvatarGradient(
                                   user.role
-                                )} flex items-center justify-center font-bold text-xs uppercase tracking-wider shadow-2xs`}
+                                )} flex items-center justify-center font-bold text-xs uppercase tracking-wider shadow-2xs shrink-0`}
                               >
                                 {user.name
                                   .split(' ')
@@ -790,8 +825,11 @@ export default function AdminUserManagement() {
                                   .slice(0, 2)
                                   .join('')}
                               </div>
-                              <div>
-                                <div className="font-semibold text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer">
+                              <div className="min-w-0">
+                                <div
+                                  className="font-semibold text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer truncate max-w-[130px]"
+                                  title={user.name}
+                                >
                                   {user.name}
                                 </div>
                                 <div className="text-[11px] text-slate-400 dark:text-slate-500 font-mono">
@@ -802,16 +840,16 @@ export default function AdminUserManagement() {
                           </td>
 
                           {/* Email */}
-                          <td className="py-3.5 px-4">
+                          <td className="py-3 px-3">
                             <div className="flex items-center gap-1.5 group">
-                              <span className="text-slate-600 dark:text-slate-300 truncate max-w-[190px]">
+                              <span className="text-slate-600 dark:text-slate-300 truncate max-w-[160px] text-xs" title={user.email}>
                                 {user.email}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => handleCopy(user.email, 'Email')}
                                 title="Copy email"
-                                className="text-slate-300 dark:text-slate-600 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1"
+                                className="text-slate-300 dark:text-slate-600 hover:text-slate-600 dark:hover:text-slate-300 transition-colors p-1 shrink-0"
                               >
                                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
@@ -847,12 +885,12 @@ export default function AdminUserManagement() {
                         </td> */}
 
                           {/* Phone */}
-                          <td className="py-3.5 px-4 font-mono text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                          <td className="py-3 px-3 font-mono text-xs text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {user.phone}
                           </td>
 
                           {/* Role (Customer / Mechanic / Admin) */}
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3 px-3 whitespace-nowrap">
                             {user.role === 'Admin' && (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 dark:bg-purple-950/50 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                                 <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
@@ -868,13 +906,13 @@ export default function AdminUserManagement() {
                           </td>
 
                           {/* Shop Name */}
-                          <td className="py-3.5 px-4">
+                          <td className="py-3 px-3">
                             {user.shopName && user.shopName !== '—' ? (
                               <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
                                 <svg className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                                 </svg>
-                                <span className="truncate max-w-[180px]">{user.shopName}</span>
+                                <span className="truncate max-w-[140px] text-xs" title={user.shopName}>{user.shopName}</span>
                               </div>
                             ) : (
                               <span className="text-slate-400 dark:text-slate-500 font-light">—</span>
@@ -882,7 +920,7 @@ export default function AdminUserManagement() {
                           </td>
 
                           {/* Account Status (Active / Blocked) */}
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3 px-3 whitespace-nowrap">
                             <button
                               type="button"
                               onClick={() => handleQuickToggleStatus(user.id, user.accountStatus)}
@@ -904,7 +942,7 @@ export default function AdminUserManagement() {
                           </td>
 
                           {/* Verification (Pending / Approved / Rejected) */}
-                          <td className="py-3.5 px-4 whitespace-nowrap">
+                          <td className="py-3 px-3 whitespace-nowrap">
                             {user.verification === 'Approved' && (
                               <div className="flex items-center gap-2">
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
@@ -944,7 +982,7 @@ export default function AdminUserManagement() {
                           </td>
 
                           {/* Actions (Edit / Delete) */}
-                          <td className="py-3.5 pr-5 pl-4 text-right whitespace-nowrap">
+                          <td className="py-3 pr-4 pl-3 text-right whitespace-nowrap">
                             <div className="flex items-center justify-end gap-1.5">
                               {/* Edit Action */}
                               <button
@@ -1003,50 +1041,14 @@ export default function AdminUserManagement() {
             </div>
 
             {/* Pagination Footer */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-5 py-4 bg-slate-50/60 dark:bg-[#1c2333]/60 border-t border-[var(--bg-card-border)] text-xs text-slate-600 dark:text-slate-400 transition-colors">
-              <div>
-                Showing{' '}
-                <strong className="text-slate-900 dark:text-slate-100 font-semibold">
-                  {totalUsers === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1}
-                </strong>{' '}
-                to{' '}
-                <strong className="text-slate-900 dark:text-slate-100 font-semibold">
-                  {Math.min(safeCurrentPage * pageSize, totalUsers)}
-                </strong>{' '}
-                of <strong className="text-slate-900 dark:text-slate-100 font-semibold">{totalUsers}</strong> users
-              </div>
-
-              {/* Pagination Controls: left / right arrows */}
-              <nav className="flex items-center gap-2" aria-label="Users pagination">
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage(Math.max(safeCurrentPage - 1, 1))}
-                  disabled={safeCurrentPage === 1}
-                  aria-label="Previous page"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] text-[color:var(--text-secondary)] transition-colors hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[color:var(--border)] disabled:hover:text-[color:var(--text-secondary)]"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m15 18-6-6 6-6" />
-                  </svg>
-                </button>
-
-                <span className="min-w-[3.25rem] text-center text-xs font-semibold text-[color:var(--text-primary)]">
-                  {safeCurrentPage} / {totalPages}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => setCurrentPage(Math.min(safeCurrentPage + 1, totalPages))}
-                  disabled={safeCurrentPage >= totalPages}
-                  aria-label="Next page"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] text-[color:var(--text-secondary)] transition-colors hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[color:var(--border)] disabled:hover:text-[color:var(--text-secondary)]"
-                >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m9 18 6-6-6-6" />
-                  </svg>
-                </button>
-              </nav>
-            </div>
+            <Pagination
+              currentPage={safeCurrentPage}
+              totalPages={totalPages}
+              totalItems={totalUsers}
+              pageSize={pageSize}
+              itemName="users"
+              onPageChange={(p) => setCurrentPage(p)}
+            />
           </div>
         </div>
 

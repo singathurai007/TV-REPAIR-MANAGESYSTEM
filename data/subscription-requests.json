@@ -1,0 +1,92 @@
+[
+  {
+    "id": "req-1795410226741",
+    "shop": "singam",
+    "owner": "singathurai G8 CC-CLOUD COMPUTING",
+    "email": "chellamuthumalarvizhi@gmail.com",
+    "plan": "starter",
+    "billing": "monthly",
+    "amount": "₹21.99",
+    "status": "Active",
+    "createdAt": "2026-11-23T10:10:15.459Z",
+    "expiry": "dec-12-2027",
+    "approvedAt": "2026-11-23T10:10:53.408Z",
+    "leadLimit": 7
+  },
+  {
+    "id": "req-1795173613576",
+    "shop": "vs",
+    "owner": "vison",
+    "email": "visionsam26@gmail.com",
+    "plan": "pro",
+    "billing": "yearly",
+    "amount": "₹26.99",
+    "status": "Active",
+    "createdAt": "2026-11-20T11:36:00.714Z",
+    "expiry": "Nov 20, 2027",
+    "approvedAt": "2026-11-20T12:08:49.441Z"
+  },
+  {
+    "id": "req-1795165058991",
+    "shop": "durai",
+    "owner": "singathurai",
+    "email": "singathuraic@gmail.com",
+    "plan": "basic",
+    "billing": "yearly",
+    "amount": "₹6.99",
+    "status": "Active",
+    "createdAt": "2026-11-23T04:49:55.744Z",
+    "expiry": "Nov 23, 2027",
+    "approvedAt": "2026-11-23T05:12:57.310Z"
+  },
+  {
+    "id": "req-1",
+    "shop": "Sri TV Service Center",
+    "owner": "Murugan",
+    "email": "murugan@sritv.com",
+    "plan": "pro",
+    "billing": "yearly",
+    "amount": "₹26.99",
+    "status": "Active",
+    "createdAt": "2026-11-20T10:00:00.000Z",
+    "expiry": "Nov 20, 2027",
+    "approvedAt": "2026-11-23T10:27:45.002Z",
+    "leadLimit": 9
+  },
+  {
+    "id": "req-2",
+    "shop": "Apex TV Care",
+    "owner": "Alexander Wright",
+    "email": "alex@apextv.com",
+    "plan": "starter",
+    "billing": "yearly",
+    "amount": "₹16.99",
+    "status": "Active",
+    "createdAt": "2026-11-20T11:00:00.000Z",
+    "expiry": "Jan 15, 2027"
+  },
+  {
+    "id": "req-3",
+    "shop": "Smart TV Care",
+    "owner": "Vikram Singh",
+    "email": "vikram@smarttv.com",
+    "plan": "basic",
+    "billing": "yearly",
+    "amount": "₹6.99",
+    "status": "Active",
+    "createdAt": "2026-11-20T11:30:00.000Z",
+    "expiry": "Feb 10, 2027"
+  },
+  {
+    "id": "req-4",
+    "shop": "Free TV Repair",
+    "owner": "Ramesh",
+    "email": "ramesh@freetv.com",
+    "plan": "free",
+    "billing": "yearly",
+    "amount": "₹0",
+    "status": "Active",
+    "createdAt": "2026-11-20T12:00:00.000Z",
+    "expiry": "Forever"
+  }
+]

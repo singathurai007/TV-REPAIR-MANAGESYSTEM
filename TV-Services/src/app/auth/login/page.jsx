@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '../../../component/theme-toggle';
 import GoogleAuthButton from '../../../component/GoogleAuthButton';
-import { loginUser, getShopProfile } from '../../../lib/api';
+import { loginUser, getShopProfile, checkActiveSubscription } from '../../../lib/api';
+import { setMyPlan } from '../../../lib/mechanic-plan';
 
 export default function Login() {
   const router = useRouter();
@@ -70,15 +71,29 @@ export default function Login() {
     try {
       const data = await loginUser({ email: user.email.trim(), password: user.password });
       setIsSuccess(true);
+      const isStaff = data?.user?.role === 'TENANT_STAFF' || data?.user?.isStaffOnly;
       if (typeof window !== 'undefined') {
         sessionStorage.setItem('auth_user_email', user.email.trim());
+        sessionStorage.setItem('auth_user_role', isStaff ? 'employee' : 'owner');
+        localStorage.setItem('auth_user_role', isStaff ? 'employee' : 'owner');
+        if (isStaff) {
+          sessionStorage.setItem('auth_parent_shop', data.user.parentShopEmail || '');
+          localStorage.setItem('auth_parent_shop', data.user.parentShopEmail || '');
+          sessionStorage.setItem('auth_staff_name', data.user.name || '');
+          localStorage.setItem('auth_staff_name', data.user.name || '');
+        } else {
+          sessionStorage.removeItem('auth_parent_shop');
+          localStorage.removeItem('auth_parent_shop');
+          sessionStorage.removeItem('auth_staff_name');
+          localStorage.removeItem('auth_staff_name');
+        }
       }
 
       // Check shop profile and admin approval status
       let hasShop = data?.user?.hasShopProfile;
       let isApproved = data?.user?.isApproved;
 
-      if (hasShop === undefined) {
+      if (!isStaff && hasShop === undefined) {
         try {
           const profile = await getShopProfile(user.email.trim());
           hasShop = !!profile?.isAlreadyRegistered;
@@ -88,15 +103,36 @@ export default function Login() {
         }
       }
 
+      // Check if subscription is already approved and active
+      let subCheck = { isActive: false, plan: null };
+      if (!isStaff && hasShop && isApproved) {
+        try {
+          subCheck = await checkActiveSubscription(user.email.trim());
+          if (subCheck.isActive && subCheck.plan) {
+            setMyPlan(subCheck.plan);
+          }
+        } catch {
+          // fallback
+        }
+      }
+
       setTimeout(() => {
+        if (isStaff) {
+          // Staff user: only show and navigate to mechanic-leads
+          router.push('/mechanic-leads');
+          return;
+        }
         if (!hasShop) {
           // Step 1: Shop setup not yet filled -> go to profile-setup
           router.push('/profile-setup');
         } else if (!isApproved) {
           // Step 2: Shop setup filled but NOT approved by admin yet -> Access Denied page!
           router.push('/admin-aces');
+        } else if (subCheck.isActive) {
+          // Step 3: Admin approved & subscription Active -> go straight to mechanic-leads!
+          router.push('/mechanic-leads');
         } else {
-          // Step 3: Admin approved -> go to Subscription pricing page!
+          // Step 4: Admin approved but no active subscription -> Subscription pricing page!
           router.push('/Subscription');
         }
       }, 500);

@@ -5,20 +5,37 @@ import {
   Logger,
 } from '@nestjs/common';
 import { promises as fs } from 'fs';
+import fsSync from 'fs';
 import path from 'path';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-const PLANS_FILE = path.join(process.cwd(), 'data', 'subscription-plans.json');
-const ADMIN_PLANS_FILE = path.join(process.cwd(), '..', 'admin-panel', 'data', 'plans.json');
-const REQUESTS_FILE = path.join(process.cwd(), 'data', 'subscription-requests.json');
-const ADMIN_REQUESTS_FILE = path.join(process.cwd(), '..', 'admin-panel', 'data', 'subscription-requests.json');
+const resolveDataFile = (fileName: string) => {
+  const pBackend = path.join(process.cwd(), 'backend', 'data', fileName);
+  if (fsSync.existsSync(pBackend)) return pBackend;
+  const pData = path.join(process.cwd(), 'data', fileName);
+  if (fsSync.existsSync(pData)) return pData;
+  return pBackend;
+};
+
+const resolveAdminDataFile = (fileName: string) => {
+  const p1 = path.join(process.cwd(), 'admin-panel', 'data', fileName);
+  if (fsSync.existsSync(p1)) return p1;
+  const p2 = path.join(process.cwd(), '..', 'admin-panel', 'data', fileName);
+  if (fsSync.existsSync(p2)) return p2;
+  return p1;
+};
+
+const PLANS_FILE = resolveDataFile('subscription-plans.json');
+const ADMIN_PLANS_FILE = resolveAdminDataFile('plans.json');
+const REQUESTS_FILE = resolveDataFile('subscription-requests.json');
+const ADMIN_REQUESTS_FILE = resolveAdminDataFile('subscription-requests.json');
 
 const DEFAULT_PLANS = [
   {
     id: 'free',
     name: 'Free',
-    monthlyPrice: '$0',
-    yearlyPrice: '$0',
+    monthlyPrice: '₹0',
+    yearlyPrice: '₹0',
     subtext: 'Forever free for individuals',
     buttonText: 'Get started',
     popular: false,
@@ -32,8 +49,8 @@ const DEFAULT_PLANS = [
   {
     id: 'basic',
     name: 'Basic',
-    monthlyPrice: '$8.99',
-    yearlyPrice: '$6.99',
+    monthlyPrice: '₹8.99',
+    yearlyPrice: '₹6.99',
     subtext: 'one-time payment + Local taxes',
     buttonText: 'Buy now',
     popular: false,
@@ -45,17 +62,16 @@ const DEFAULT_PLANS = [
     ],
   },
   {
-    id: 'pro',
-    name: 'Pro',
-    originalPrice: '$46.99',
-    monthlyPrice: '$34.99',
-    yearlyPrice: '$26.99',
+    id: 'starter',
+    name: 'Starter',
+    monthlyPrice: '₹21.99',
+    yearlyPrice: '₹16.99',
     subtext: 'one-time payment + Local taxes',
     buttonText: 'Buy now',
-    popular: true,
+    popular: false,
     active: true,
     features: [
-      'Smart AI Assistant',
+      '7 Exclusive Customer Leads',
       'Income Tracking',
       'Expense Tracking',
       'Warranty Tracking',
@@ -64,15 +80,18 @@ const DEFAULT_PLANS = [
     ],
   },
   {
-    id: 'starter',
-    name: 'Starter',
-    monthlyPrice: '$21.99',
-    yearlyPrice: '$16.99',
+    id: 'pro',
+    name: 'Pro',
+    originalPrice: '₹46.99',
+    monthlyPrice: '₹34.99',
+    yearlyPrice: '₹26.99',
     subtext: 'one-time payment + Local taxes',
     buttonText: 'Buy now',
     popular: false,
     active: true,
     features: [
+      '9 Exclusive Customer Leads',
+      'Smart AI Assistant',
       'Income Tracking',
       'Expense Tracking',
       'Warranty Tracking',
@@ -112,7 +131,7 @@ export class GrantAccessDto {
 export class SubscriptionsService {
   private readonly logger = new Logger(SubscriptionsService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async seedDefaultPlansIfEmpty() {
     const freePlan = await this.prisma.subscriptionPlan.findFirst({
@@ -252,9 +271,60 @@ export class SubscriptionsService {
     }
   }
 
-  async getActivePlans() {
+  async getActivePlans(email?: string) {
     const plans = await this.readPlans();
-    return plans.filter((p) => p.active !== false);
+    const planHierarchy = ['free', 'basic', 'starter', 'pro'];
+    const activePlans = plans
+      .filter((p) => p.active !== false)
+      .sort((a, b) => {
+        const idxA = planHierarchy.indexOf((a.id || '').toLowerCase());
+        const idxB = planHierarchy.indexOf((b.id || '').toLowerCase());
+        return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+      });
+
+    if (!email) {
+      return activePlans;
+    }
+
+    const req = await this.getSubscriptionRequestByEmail(email);
+    if (!req || req.status !== 'Active') {
+      return activePlans;
+    }
+
+    const currentPlanId = (req.plan || '').toLowerCase();
+    const currentIdx = planHierarchy.indexOf(currentPlanId);
+
+    if (currentIdx === -1) {
+      return activePlans;
+    }
+
+    // Backend rule enforcement:
+    // If user has Free (idx 0): next 3 plans available (basic, starter, pro).
+    // If user has Basic (idx 1): next 2 plans available (starter, pro). Free is locked.
+    // If user has Starter (idx 2): next 1 plan available (pro). Free & Basic are locked.
+    // Before plans are locked.
+    return activePlans.map((p) => {
+      const idx = planHierarchy.indexOf((p.id || '').toLowerCase());
+      if (idx !== -1 && idx < currentIdx) {
+        return {
+          ...p,
+          locked: true,
+          buttonText: '🔒 Locked',
+          subtext: 'Current plan is higher (Locked)',
+        };
+      }
+      if (idx === currentIdx) {
+        return {
+          ...p,
+          isCurrent: true,
+          buttonText: 'View Leads',
+        };
+      }
+      return {
+        ...p,
+        locked: false,
+      };
+    });
   }
 
   async getAllPlansForAdmin() {
@@ -266,9 +336,10 @@ export class SubscriptionsService {
     const newPlan = {
       id: dto.id || `plan-${Date.now()}`,
       name: dto.name ? String(dto.name).trim() : 'Custom Plan',
-      monthlyPrice: dto.monthlyPrice ? (String(dto.monthlyPrice).startsWith('$') ? String(dto.monthlyPrice) : `$${dto.monthlyPrice}`) : '$9.99',
-      yearlyPrice: dto.yearlyPrice ? (String(dto.yearlyPrice).startsWith('$') ? String(dto.yearlyPrice) : `$${dto.yearlyPrice}`) : '$7.99',
-      originalPrice: dto.originalPrice ? (String(dto.originalPrice).startsWith('$') ? String(dto.originalPrice) : `$${dto.originalPrice}`) : '',
+      monthlyPrice: dto.monthlyPrice ? (String(dto.monthlyPrice).startsWith('₹') || String(dto.monthlyPrice).startsWith('$') ? String(dto.monthlyPrice).replace('$', '₹') : `₹${dto.monthlyPrice}`) : '₹9.99',
+      yearlyPrice: dto.yearlyPrice ? (String(dto.yearlyPrice).startsWith('₹') || String(dto.yearlyPrice).startsWith('$') ? String(dto.yearlyPrice).replace('$', '₹') : `₹${dto.yearlyPrice}`) : '₹7.99',
+      leadLimit: dto.leadLimit !== undefined && dto.leadLimit !== null ? Number(dto.leadLimit) : 5,
+      originalPrice: dto.originalPrice ? (String(dto.originalPrice).startsWith('₹') || String(dto.originalPrice).startsWith('$') ? String(dto.originalPrice).replace('$', '₹') : `₹${dto.originalPrice}`) : '',
       subtext: dto.subtext ? String(dto.subtext).trim() : 'one-time payment + Local taxes',
       buttonText: dto.buttonText ? String(dto.buttonText).trim() : 'Buy now',
       popular: Boolean(dto.popular),
@@ -300,9 +371,11 @@ export class SubscriptionsService {
     const updated = {
       ...current,
       ...(dto.name !== undefined ? { name: String(dto.name).trim() } : {}),
-      ...(dto.monthlyPrice !== undefined ? { monthlyPrice: String(dto.monthlyPrice).startsWith('$') ? String(dto.monthlyPrice) : `$${dto.monthlyPrice}` } : {}),
-      ...(dto.yearlyPrice !== undefined ? { yearlyPrice: String(dto.yearlyPrice).startsWith('$') ? String(dto.yearlyPrice) : `$${dto.yearlyPrice}` } : {}),
-      ...(dto.originalPrice !== undefined ? { originalPrice: dto.originalPrice ? (String(dto.originalPrice).startsWith('$') ? String(dto.originalPrice) : `$${dto.originalPrice}`) : '' } : {}),
+      ...(dto.monthlyPrice !== undefined ? { monthlyPrice: String(dto.monthlyPrice).startsWith('₹') || String(dto.monthlyPrice).startsWith('$') ? String(dto.monthlyPrice).replace('$', '₹') : `₹${dto.monthlyPrice}` } : {}),
+      ...(dto.yearlyPrice !== undefined ? { yearlyPrice: String(dto.yearlyPrice).startsWith('₹') || String(dto.yearlyPrice).startsWith('$') ? String(dto.yearlyPrice).replace('$', '₹') : `₹${dto.yearlyPrice}` } : {}),
+      ...(dto.leadLimit !== undefined && dto.leadLimit !== null ? { leadLimit: Number(dto.leadLimit) } : {}),
+      ...(dto.userLimit !== undefined && dto.userLimit !== null ? { userLimit: Number(dto.userLimit) } : {}),
+      ...(dto.originalPrice !== undefined ? { originalPrice: dto.originalPrice ? (String(dto.originalPrice).startsWith('₹') || String(dto.originalPrice).startsWith('$') ? String(dto.originalPrice).replace('$', '₹') : `₹${dto.originalPrice}`) : '' } : {}),
       ...(dto.subtext !== undefined ? { subtext: String(dto.subtext).trim() } : {}),
       ...(dto.tagline !== undefined ? { subtext: String(dto.tagline).trim() } : {}),
       ...(dto.buttonText !== undefined ? { buttonText: String(dto.buttonText).trim() } : {}),
@@ -319,6 +392,21 @@ export class SubscriptionsService {
 
     plans[index] = updated;
     await this.writePlans(plans);
+
+    // Also sync price and lead limit directly to PostgreSQL Prisma database
+    try {
+      const priceNum = parseInt(String(updated.monthlyPrice || '0').replace(/[^0-9]/g, ''), 10);
+      await this.prisma.subscriptionPlan.updateMany({
+        where: { name: { equals: updated.name, mode: 'insensitive' } },
+        data: {
+          priceInRupees: isNaN(priceNum) ? 0 : priceNum,
+          leadLimit: updated.leadLimit !== undefined && updated.leadLimit !== null ? Number(updated.leadLimit) : 5,
+        },
+      });
+    } catch (e) {
+      this.logger.warn(`Could not sync plan to prisma table: ${e}`);
+    }
+
     return updated;
   }
 
@@ -481,14 +569,78 @@ export class SubscriptionsService {
     }
   }
 
+  private parseExpiryTimestamp(expiry?: string): number | null {
+    if (!expiry || expiry === '-' || expiry.toLowerCase() === 'forever') return null;
+    const d = new Date(expiry);
+    if (isNaN(d.getTime())) return null;
+    if (!expiry.includes(':')) {
+      d.setHours(23, 59, 59, 999);
+    }
+    return d.getTime();
+  }
+
+  private isExpired(expiry?: string): boolean {
+    const expTime = this.parseExpiryTimestamp(expiry);
+    if (expTime === null) return false;
+    return expTime < Date.now();
+  }
+
   async getAllSubscriptionRequests(): Promise<any[]> {
-    return this.readRequests();
+    const list = await this.readRequests();
+    let hasChanges = false;
+    for (const req of list) {
+      if (req.status === 'Active' && this.isExpired(req.expiry)) {
+        req.status = 'Expired';
+        hasChanges = true;
+      }
+    }
+    if (hasChanges) {
+      await this.writeRequests(list);
+    }
+    return list;
   }
 
   async getSubscriptionRequestByEmail(email: string): Promise<any> {
     if (!email) return null;
+    let cleanEmail = email.trim().toLowerCase();
+
+    // Check if email belongs to a tenant staff user
+    try {
+      const tPath = resolveDataFile('tenant-users.json');
+      if (fsSync.existsSync(tPath)) {
+        const raw = fsSync.readFileSync(tPath, 'utf8');
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          const staff = list.find((u) => (u.email || '').toLowerCase() === cleanEmail);
+          if (staff && staff.shopOwnerEmail) {
+            cleanEmail = staff.shopOwnerEmail.toLowerCase();
+          }
+        }
+      }
+    } catch {
+      // fallback
+    }
+
     const list = await this.readRequests();
-    return list.find((r) => (r.email || '').toLowerCase() === email.trim().toLowerCase()) || null;
+    const req = list.find((r) => (r.email || '').toLowerCase() === cleanEmail) || null;
+    if (req) {
+      if (req.status === 'Active' && this.isExpired(req.expiry)) {
+        req.status = 'Expired';
+        await this.writeRequests(list);
+      }
+      if (req.status === 'Active') {
+        const plans = await this.readPlans();
+        const dynamicPlan = plans.find(
+          (p) => String(p.id).toLowerCase() === (req.plan || '').toLowerCase() || String(p.name).toLowerCase() === (req.plan || '').toLowerCase()
+        );
+        if (req.leadLimit === undefined || req.leadLimit === null) {
+          if (dynamicPlan && dynamicPlan.leadLimit !== undefined && dynamicPlan.leadLimit !== null) {
+            req.leadLimit = Number(dynamicPlan.leadLimit);
+          }
+        }
+      }
+    }
+    return req;
   }
 
   async createOrUpdateSubscriptionRequest(data: {
@@ -502,10 +654,26 @@ export class SubscriptionsService {
     const list = await this.readRequests();
     const cleanEmail = (data.email || '').trim().toLowerCase();
     const cleanPlan = (data.planId || 'free').toLowerCase();
+    const planHierarchy = ['free', 'basic', 'starter', 'pro'];
 
     const existingIndex = list.findIndex(
       (r) => (r.email || '').toLowerCase() === cleanEmail,
     );
+
+    // Enforce backend rule: Lower plans and same plan cannot be requested if user already has an active, non-expired plan
+    if (existingIndex >= 0) {
+      const existing = list[existingIndex];
+      const isStillActive = existing.status === 'Active' && !this.isExpired(existing.expiry);
+      if (isStillActive) {
+        const currentIdx = planHierarchy.indexOf((existing.plan || '').toLowerCase());
+        const targetIdx = planHierarchy.indexOf(cleanPlan);
+        if (currentIdx !== -1 && targetIdx !== -1 && targetIdx <= currentIdx) {
+          throw new BadRequestException(
+            `Cannot downgrade. Plans before or at your current active ${(existing.plan || '').toUpperCase()} plan are locked.`,
+          );
+        }
+      }
+    }
 
     // Look for shop profile if names not provided
     let shop = data.shopName || '';
@@ -525,6 +693,43 @@ export class SubscriptionsService {
       }
     }
 
+    const plans = await this.readPlans();
+    const dynamicPlan = plans.find(
+      (p) => String(p.id).toLowerCase() === cleanPlan || String(p.name).toLowerCase() === cleanPlan
+    );
+    const planLimits: Record<string, number> = { free: 3, basic: 5, starter: 7, pro: 9 };
+    const newPlanQuota = dynamicPlan?.leadLimit !== undefined && dynamicPlan?.leadLimit !== null
+      ? Number(dynamicPlan.leadLimit)
+      : (planLimits[cleanPlan] || 3);
+
+    // Cumulative / Additive Quota:
+    // When a shop owner changes or upgrades their plan, their previous leads are NOT replaced.
+    // Instead, the new plan's full quota is ADDED to their existing leads (e.g. 3 old + 9 new = 12 total).
+    let previousLeadLimit = 0;
+    if (existingIndex >= 0 && list[existingIndex].leadLimit !== undefined && list[existingIndex].leadLimit !== null) {
+      previousLeadLimit = Number(list[existingIndex].leadLimit) || 0;
+    }
+
+    // Check if shop already had allocated leads in lead-allocations.json
+    try {
+      const allocPath = resolveDataFile('lead-allocations.json');
+      if (fsSync.existsSync(allocPath)) {
+        const rawAlloc = fsSync.readFileSync(allocPath, 'utf8');
+        const allAlloc = JSON.parse(rawAlloc);
+        for (const [key, ids] of Object.entries(allAlloc)) {
+          if (Array.isArray(ids)) {
+            if (key.toLowerCase() === cleanEmail || key.includes(cleanEmail)) {
+              previousLeadLimit = Math.max(previousLeadLimit, ids.length);
+            }
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    const leadLimit = previousLeadLimit > 0 ? previousLeadLimit + newPlanQuota : newPlanQuota;
+
     const newReq = {
       id: existingIndex >= 0 ? list[existingIndex].id : `req-${Date.now()}`,
       shop: shop || 'My TV Care',
@@ -532,10 +737,13 @@ export class SubscriptionsService {
       email: cleanEmail,
       plan: cleanPlan,
       billing: data.billing || 'yearly',
-      amount: data.amount || '$0',
+      amount: data.amount ? String(data.amount).replace('$', '₹') : '₹0',
       status: 'Pending Approval',
       createdAt: new Date().toISOString(),
       expiry: '-',
+      previousLeadLimit,
+      planQuota: newPlanQuota,
+      leadLimit,
     };
 
     if (existingIndex >= 0) {
@@ -548,7 +756,10 @@ export class SubscriptionsService {
     return newReq;
   }
 
-  async approveSubscriptionRequest(idOrEmail: string): Promise<any> {
+  async approveSubscriptionRequest(
+    idOrEmail: string,
+    options?: { expiry?: string; leadLimit?: number; plan?: string; tenantUserLimit?: number },
+  ): Promise<any> {
     const list = await this.readRequests();
     const target = list.find(
       (r) => r.id === idOrEmail || (r.email || '').toLowerCase() === idOrEmail.toLowerCase(),
@@ -559,17 +770,68 @@ export class SubscriptionsService {
     }
 
     target.status = 'Active';
-    target.expiry = target.plan === 'free' ? 'Forever' : new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     target.approvedAt = new Date().toISOString();
 
-    // Map limits based on plan: Free 3, Basic 5, Starter 7, Pro 9
+    if (options?.plan && options.plan.trim()) {
+      target.plan = options.plan.trim().toLowerCase();
+    }
+
+    // Map limits based on dynamic plan or fallback: Free 3, Basic 5, Starter 7, Pro 9
+    const plans = await this.readPlans();
+    const dynamicPlan = plans.find(
+      (p) => String(p.id).toLowerCase() === target.plan.toLowerCase() || String(p.name).toLowerCase() === target.plan.toLowerCase()
+    );
     const planLimits: Record<string, number> = {
       free: 3,
       basic: 5,
       starter: 7,
       pro: 9,
     };
-    const leadLimit = planLimits[target.plan.toLowerCase()] || 3;
+
+    const newPlanQuota = dynamicPlan?.leadLimit !== undefined && dynamicPlan?.leadLimit !== null
+      ? Number(dynamicPlan.leadLimit)
+      : (planLimits[target.plan.toLowerCase()] || 3);
+
+    // 1. Calculate leadLimit directly from admin options or cumulative dynamic plan
+    let leadLimit: number;
+    if (options?.leadLimit !== undefined && options?.leadLimit !== null && !isNaN(Number(options.leadLimit))) {
+      leadLimit = Number(options.leadLimit);
+    } else if (target.leadLimit !== undefined && target.leadLimit !== null && Number(target.leadLimit) > 0) {
+      leadLimit = Number(target.leadLimit);
+    } else {
+      const prevLimit = Number(target.previousLeadLimit) || 0;
+      leadLimit = prevLimit > 0 ? prevLimit + newPlanQuota : newPlanQuota;
+    }
+
+    target.leadLimit = leadLimit;
+
+    // Admin-controlled tenant user limit: default 5 for paid, 0 for free
+    if (options?.tenantUserLimit !== undefined && options?.tenantUserLimit !== null && !isNaN(Number(options.tenantUserLimit))) {
+      target.tenantUserLimit = Number(options.tenantUserLimit);
+    } else if (target.tenantUserLimit === undefined) {
+      target.tenantUserLimit = target.plan === 'free' ? 0 : (dynamicPlan?.userLimit !== undefined ? Number(dynamicPlan.userLimit) : 5);
+    }
+
+    // 2. Calculate expiry date directly from admin options or default 1 Month (30 Days)
+    if (options?.expiry && options.expiry.trim() && options.expiry.toLowerCase() !== 'forever') {
+      const trimmed = options.expiry.trim();
+      const parsed = new Date(trimmed);
+      if (!isNaN(parsed.getTime())) {
+        target.expiry = parsed.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      } else {
+        target.expiry = trimmed;
+      }
+    } else {
+      const days = dynamicPlan?.durationDays || 30;
+      const expDate = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+      target.expiry = expDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    if (this.isExpired(target.expiry)) {
+      target.status = 'Expired';
+    } else {
+      target.status = 'Active';
+    }
 
     // If user exists in DB, activate subscription
     if (target.email) {
@@ -587,7 +849,7 @@ export class SubscriptionsService {
             data: {
               name: target.plan.toUpperCase(),
               priceInRupees: target.plan === 'free' ? 0 : 999,
-              durationDays: 365,
+              durationDays: target.expiry === 'Forever' ? 36500 : 365,
               leadLimit,
               maxAreas: 10,
               isActive: true,
@@ -605,13 +867,20 @@ export class SubscriptionsService {
           data: { status: 'EXPIRED' },
         });
 
+        let parsedEnd = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000);
+        if (target.expiry === 'Forever') {
+          parsedEnd = new Date(Date.now() + 100 * 365 * 24 * 60 * 60 * 1000);
+        } else if (target.expiry && !isNaN(Date.parse(target.expiry))) {
+          parsedEnd = new Date(target.expiry);
+        }
+
         await this.prisma.subscription.create({
           data: {
             userId: user.id,
             planId: dbPlan.id,
             status: 'ACTIVE',
             startDate: new Date(),
-            endDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+            endDate: parsedEnd,
             razorpayPaymentId: 'ADMIN_APPROVED_TRANSFER',
           },
         });
@@ -619,6 +888,61 @@ export class SubscriptionsService {
     }
 
     await this.writeRequests(list);
+    return target;
+  }
+
+  async updateTenantUserLimit(idOrEmail: string, limit: number): Promise<any> {
+    const list = await this.readRequests();
+    const clean = (idOrEmail || '').trim().toLowerCase();
+    const target = list.find(
+      (r) =>
+        (r.id || '').toLowerCase() === clean ||
+        (r.email || '').toLowerCase() === clean,
+    );
+
+    if (!target) {
+      throw new NotFoundException(`Subscription request ${idOrEmail} not found`);
+    }
+
+    target.tenantUserLimit = Math.max(0, Number(limit) || 0);
+    await this.writeRequests(list);
+    return target;
+  }
+
+  async revokeSubscriptionRequest(idOrEmail: string): Promise<any> {
+    const list = await this.readRequests();
+    const clean = (idOrEmail || '').trim().toLowerCase();
+    const target = list.find(
+      (r) =>
+        (r.id || '').toLowerCase() === clean ||
+        (r.email || '').toLowerCase() === clean,
+    );
+
+    if (!target) {
+      throw new NotFoundException(`Subscription request ${idOrEmail} not found`);
+    }
+
+    target.status = 'Pending Approval';
+    await this.writeRequests(list);
+
+    const emailToClean = target.email || (clean.includes('@') ? clean : null);
+    if (emailToClean) {
+      try {
+        const user = await this.prisma.user.findUnique({
+          where: { email: emailToClean.toLowerCase() },
+          include: { subscriptions: true },
+        });
+        if (user && user.subscriptions.length > 0) {
+          await this.prisma.subscription.updateMany({
+            where: { userId: user.id, status: 'ACTIVE' },
+            data: { status: 'CANCELLED' },
+          });
+        }
+      } catch (e) {
+        this.logger.warn(`Failed updating DB subscription on revoke: ${e}`);
+      }
+    }
+
     return target;
   }
 

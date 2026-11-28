@@ -17,6 +17,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import * as bcrypt from 'bcryptjs';
 import * as nodemailer from 'nodemailer';
 import { OAuth2Client } from 'google-auth-library';
+import fsSync from 'fs';
+import path from 'path';
 import {
   randomBytes,
   createHash,
@@ -541,15 +543,41 @@ export class AuthService implements OnModuleInit {
       role: user.role || 'USER',
     });
 
+    let tenantStaffInfo: any = null;
+    if (user.role === 'TENANT_STAFF') {
+      try {
+        const pBackend = path.join(process.cwd(), 'backend', 'data', 'tenant-users.json');
+        const pData = path.join(process.cwd(), 'data', 'tenant-users.json');
+        const tPath = fsSync.existsSync(pBackend) ? pBackend : (fsSync.existsSync(pData) ? pData : pBackend);
+        if (fsSync.existsSync(tPath)) {
+          const raw = fsSync.readFileSync(tPath, 'utf8');
+          const list = JSON.parse(raw);
+          if (Array.isArray(list)) {
+            tenantStaffInfo = list.find((u: any) => (u.email || '').toLowerCase() === user.email.toLowerCase()) || null;
+          }
+        }
+      } catch {
+        // fallback
+      }
+    }
+
     return {
       message: 'Login successful',
       accessToken,
       user: {
         id: user.id,
         email: user.email,
+        name: tenantStaffInfo?.name || user.email,
         role: user.role || 'USER',
-        hasShopProfile: !!user.shopProfile,
-        isApproved: user.shopProfile?.isApproved ?? false,
+        hasShopProfile: !!user.shopProfile || user.role === 'TENANT_STAFF',
+        isApproved: user.role === 'TENANT_STAFF' ? true : (user.shopProfile?.isApproved ?? false),
+        ...(tenantStaffInfo ? {
+          parentShopEmail: tenantStaffInfo.shopOwnerEmail,
+          shopName: tenantStaffInfo.shopName,
+          shopId: tenantStaffInfo.shopId,
+          isStaffOnly: true,
+          redirectTo: '/mechanic-leads',
+        } : {}),
       },
     };
   }
@@ -673,6 +701,39 @@ export class AuthService implements OnModuleInit {
     if (user.googleId || !user.passwordHash) {
       throw new BadRequestException(
         "You registered with Google. Please use 'Continue with Google' to sign in.",
+      );
+    }
+
+    // Staff User Gate: Tenant staff cannot request password reset via email. Must contact shop owner.
+    let isTenantStaff = user.role === 'TENANT_STAFF';
+    let staffShopName = '';
+    let staffShopOwnerEmail = '';
+
+    try {
+      const pBackend = path.join(process.cwd(), 'backend', 'data', 'tenant-users.json');
+      const pData = path.join(process.cwd(), 'data', 'tenant-users.json');
+      const tPath = fsSync.existsSync(pBackend) ? pBackend : (fsSync.existsSync(pData) ? pData : pBackend);
+      if (fsSync.existsSync(tPath)) {
+        const raw = fsSync.readFileSync(tPath, 'utf8');
+        const list = JSON.parse(raw);
+        if (Array.isArray(list)) {
+          const staff = list.find((u: any) => (u.email || '').toLowerCase() === email.toLowerCase());
+          if (staff) {
+            isTenantStaff = true;
+            staffShopName = staff.shopName || '';
+            staffShopOwnerEmail = staff.shopOwnerEmail || '';
+          }
+        }
+      }
+    } catch {
+      // fallback
+    }
+
+    if (isTenantStaff) {
+      const shopInfo = staffShopName ? ` (${staffShopName})` : '';
+      const ownerInfo = staffShopOwnerEmail ? ` [${staffShopOwnerEmail}]` : '';
+      throw new BadRequestException(
+        `You are a staff user${shopInfo}. Please contact your shop owner${ownerInfo} to reset or update your password.`,
       );
     }
 

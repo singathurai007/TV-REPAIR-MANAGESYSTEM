@@ -3,25 +3,21 @@
 // Put in: app/subscription-payments/page.jsx   (all page-specific styling is Tailwind utilities in this file;
 // shared look comes from the `as-*` block already in app/globals.css, so globals.css needs no changes).
 // Transactions below are demo data: replace DEMO_TX with your API (see the comment in the component).
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
 import MobileTopBar from '@/app/component/MobileTopBar';
+import Pagination from '../component/Pagination';
 
 
-const DEMO_TX = [
-  { id: 'TXN-100248', shop: 'Arun TV Service', owner: 'Arun Prasad', plan: 'Professional', amount: 499, method: 'UPI', ref: 'UPI/4871203394', date: 'Nov 17, 2026', time: '04:12 PM', status: 'Success' },
-  { id: 'TXN-100247', shop: 'Sri TV Centre', owner: 'Suresh Kumar', plan: 'Business', amount: 999, method: 'Card', ref: 'CARD/XX4421', date: 'Nov 17, 2026', time: '11:40 AM', status: 'Success' },
-  { id: 'TXN-100246', shop: 'Smart TV Care', owner: 'Vikram Singh', plan: 'Professional', amount: 499, method: 'Net Banking', ref: 'NB/77120931', date: 'Nov 16, 2026', time: '06:05 PM', status: 'Pending' },
-  { id: 'TXN-100245', shop: 'Kovai Electronics', owner: 'Karthik V', plan: 'Business', amount: 999, method: 'UPI', ref: 'UPI/4871100112', date: 'Nov 16, 2026', time: '02:31 PM', status: 'Failed' },
-  { id: 'TXN-100244', shop: 'Peelamedu TV Hub', owner: 'Divya Ramesh', plan: 'Professional', amount: 499, method: 'Card', ref: 'CARD/XX9034', date: 'Nov 15, 2026', time: '05:22 PM', status: 'Success' },
-  { id: 'TXN-100243', shop: 'Arun TV Service', owner: 'Arun Prasad', plan: 'Professional', amount: 499, method: 'UPI', ref: 'UPI/4870093381', date: 'Nov 14, 2026', time: '10:18 AM', status: 'Success' },
-  { id: 'TXN-100242', shop: 'RS Puram Repairs', owner: 'Meena Lakshmi', plan: 'Business', amount: 999, method: 'Net Banking', ref: 'NB/77001245', date: 'Nov 13, 2026', time: '03:47 PM', status: 'Success' },
-  { id: 'TXN-100241', shop: 'Saibaba Colony TV', owner: 'Naveen Prakash', plan: 'Professional', amount: 499, method: 'UPI', ref: 'UPI/4869912004', date: 'Nov 12, 2026', time: '09:55 AM', status: 'Pending' },
-  { id: 'TXN-100240', shop: 'Gandhipuram Vision', owner: 'Priya Sharma', plan: 'Business', amount: 999, method: 'Card', ref: 'CARD/XX1180', date: 'Nov 11, 2026', time: '01:09 PM', status: 'Success' },
-  { id: 'TXN-100239', shop: 'Singanallur TV Point', owner: 'Sathish Kumar', plan: 'Professional', amount: 499, method: 'UPI', ref: 'UPI/4868811520', date: 'Nov 10, 2026', time: '07:26 PM', status: 'Failed' },
-  { id: 'TXN-100238', shop: 'Race Course Displays', owner: 'Vignesh S', plan: 'Business', amount: 999, method: 'UPI', ref: 'UPI/4867700341', date: 'Nov 09, 2026', time: '12:14 PM', status: 'Success' },
-  { id: 'TXN-100237', shop: 'Vadavalli TV Care', owner: 'Anitha Raj', plan: 'Professional', amount: 499, method: 'Card', ref: 'CARD/XX7752', date: 'Nov 08, 2026', time: '04:50 PM', status: 'Success' },
+const ORIGINAL_TX = [
+  { id: 'TXN-102267', shop: 'singam', owner: 'singathurai G8 CC-CLOUD COMPUTING', plan: 'Starter', amount: 21.99, method: 'UPI', ref: 'UPI/4871022674', date: 'Nov 23, 2026', time: '03:40 PM', status: 'Success' },
+  { id: 'TXN-173613', shop: 'vs', owner: 'vison', plan: 'Pro', amount: 26.99, method: 'UPI', ref: 'UPI/4871173613', date: 'Nov 20, 2026', time: '05:38 PM', status: 'Success' },
+  { id: 'TXN-165058', shop: 'durai', owner: 'singathurai', plan: 'Basic', amount: 6.99, method: 'UPI', ref: 'UPI/4871165058', date: 'Nov 23, 2026', time: '10:42 AM', status: 'Success' },
+  { id: 'TXN-100248', shop: 'Sri TV Service Center', owner: 'Murugan', plan: 'Pro', amount: 26.99, method: 'Card', ref: 'CARD/XX4421', date: 'Nov 20, 2026', time: '03:07 PM', status: 'Success' },
+  { id: 'TXN-100247', shop: 'Apex TV Care', owner: 'Alexander Wright', plan: 'Starter', amount: 16.99, method: 'UPI', ref: 'UPI/4871100112', date: 'Nov 20, 2026', time: '04:30 PM', status: 'Success' },
+  { id: 'TXN-100246', shop: 'Smart TV Care', owner: 'Vikram Singh', plan: 'Basic', amount: 6.99, method: 'Net Banking', ref: 'NB/77120931', date: 'Nov 20, 2026', time: '05:00 PM', status: 'Success' },
+  { id: 'TXN-100245', shop: 'Free TV Repair', owner: 'Ramesh', plan: 'Free', amount: 0, method: 'UPI', ref: 'UPI/4870093381', date: 'Nov 20, 2026', time: '05:30 PM', status: 'Success' },
 ];
 
 const PAGE_SIZE = 5;
@@ -34,22 +30,20 @@ const STATUS_CLASS = {
 };
 
 // ---- Tailwind utility strings (no custom tx-* CSS needed) ----
-const COLS = 'grid-cols-[minmax(0,1.35fr)_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,.9fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,.9fr)_minmax(0,.8fr)]';
+const COLS = 'grid-cols-[minmax(140px,1.5fr)_minmax(160px,1.8fr)_minmax(95px,1fr)_minmax(100px,1.1fr)_minmax(120px,1.2fr)_minmax(140px,1.4fr)]';
 const TR = `grid items-center gap-x-4 px-4 py-3.5 ${COLS}`;
 const ROW = `${TR} relative border-t border-[var(--border)] bg-[var(--bg-card)] transition-colors hover:bg-[color-mix(in_srgb,var(--accent)_4%,var(--bg-card))] animate-[as-down_.6s_cubic-bezier(.16,1,.3,1)_both] ` +
   `max-[1100px]:grid-cols-2 max-[1100px]:gap-y-3.5 max-[1100px]:rounded-2xl max-[1100px]:border max-[1100px]:p-4 ` +
-  `max-[1100px]:[grid-template-areas:'id_status'_'shop_plan'_'amt_method'_'date_act'] ` +
-  `max-[330px]:grid-cols-1 max-[330px]:[grid-template-areas:'id'_'status'_'shop'_'plan'_'amt'_'method'_'date'_'act']`;
+  `max-[1100px]:[grid-template-areas:'id_plan'_'shop_method'_'date_amt'] ` +
+  `max-[480px]:grid-cols-1 max-[480px]:[grid-template-areas:'id'_'shop'_'plan'_'amt'_'method'_'date']`;
 // grid area per cell (written out in full so Tailwind can see every class)
 const AREA = {
   id: 'max-[1100px]:[grid-area:id]',
   shop: 'max-[1100px]:[grid-area:shop]',
-  plan: 'max-[1100px]:[grid-area:plan] max-[1100px]:justify-self-end max-[330px]:justify-self-start',
-  amt: 'max-[1100px]:[grid-area:amt]',
-  method: 'max-[1100px]:[grid-area:method] max-[1100px]:justify-self-end max-[330px]:justify-self-start',
+  plan: 'max-[1100px]:[grid-area:plan] max-[1100px]:justify-self-end max-[480px]:justify-self-start',
+  amt: 'max-[1100px]:[grid-area:amt] max-[1100px]:justify-self-end max-[480px]:justify-self-start',
+  method: 'max-[1100px]:[grid-area:method] max-[1100px]:justify-self-end max-[480px]:justify-self-start',
   date: 'max-[1100px]:[grid-area:date]',
-  status: 'max-[1100px]:[grid-area:status] max-[1100px]:justify-self-end max-[330px]:justify-self-start',
-  act: 'max-[1100px]:[grid-area:act] max-[1100px]:justify-self-end max-[330px]:justify-self-start',
 };
 const MAIN = 'block text-[0.9rem] font-bold text-[var(--text-primary)]';
 const SUB = 'block truncate text-xs text-[var(--text-muted)]';
@@ -80,13 +74,53 @@ const ICONS = {
 const METHOD_ICON = { UPI: ICONS.upi, Card: ICONS.card, 'Net Banking': ICONS.bank };
 
 export default function SubscriptionPaymentsPage() {
-  // Replace with your API, e.g. fetch('/admin/subscription-payments') -> setTxs(data.payments)
-  const [txs] = useState(DEMO_TX);
+  const [txs, setTxs] = useState(ORIGINAL_TX);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
   const [plan, setPlan] = useState('All');
   const [page, setPage] = useState(1);
   const [receipt, setReceipt] = useState(null);
+
+  useEffect(() => {
+    fetch('http://localhost:3000/subscriptions/admin/requests')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.requests) && data.requests.length > 0) {
+          const mapped = data.requests.map((r, i) => {
+            const rawAmt = typeof r.amount === 'string' ? r.amount.replace(/[^0-9.]/g, '') : r.amount;
+            const numAmt = (rawAmt !== undefined && rawAmt !== null && !isNaN(Number(rawAmt)))
+              ? Number(rawAmt)
+              : (r.plan === 'pro' ? 26.99 : r.plan === 'starter' ? 21.99 : r.plan === 'basic' ? 6.99 : 0);
+            const dateObj = r.approvedAt ? new Date(r.approvedAt) : (r.createdAt ? new Date(r.createdAt) : new Date());
+            const dateStr = !isNaN(dateObj.getTime())
+              ? dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+              : 'Nov 23, 2026';
+            const timeStr = !isNaN(dateObj.getTime())
+              ? dateObj.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
+              : '10:00 AM';
+
+            const cleanPlan = r.plan ? r.plan.charAt(0).toUpperCase() + r.plan.slice(1).toLowerCase() : 'Free';
+            const idDigits = String(r.id || '').replace(/\D/g, '') || String(100240 + i);
+            const shortId = idDigits.length > 6 ? idDigits.slice(-6) : idDigits;
+
+            return {
+              id: `TXN-${shortId}`,
+              shop: r.shop || 'TV Repair Shop',
+              owner: r.owner || 'Technician',
+              plan: cleanPlan,
+              amount: numAmt,
+              method: i % 2 === 0 ? 'UPI' : (i % 3 === 0 ? 'Card' : 'Net Banking'),
+              ref: `UPI/${idDigits.slice(-8) || '4871203394'}`,
+              date: dateStr,
+              time: timeStr,
+              status: r.status === 'Active' ? 'Success' : (r.status === 'Pending Approval' ? 'Pending' : (r.status === 'Expired' ? 'Failed' : 'Success')),
+            };
+          });
+          setTxs(mapped);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const stats = useMemo(() => {
     const ok = txs.filter((t) => t.status === 'Success');
@@ -147,8 +181,6 @@ export default function SubscriptionPaymentsPage() {
               <div className="as-top-right">
                 <div className="as-user">
                   <span className="as-avatar">AD</span>
-                  <div><strong>Admin</strong><small>Super Admin</small></div>
-                  <Icon size={15}>{ICONS.chev}</Icon>
                 </div>
               </div>
             </div>
@@ -180,8 +212,10 @@ export default function SubscriptionPaymentsPage() {
                 </label>
                 <select className="as-select" value={plan} onChange={reset(setPlan)} aria-label="Plan">
                   <option value="All">All Plans</option>
-                  <option value="Professional">Professional</option>
-                  <option value="Business">Business</option>
+                  <option value="Free">Free</option>
+                  <option value="Basic">Basic</option>
+                  <option value="Starter">Starter</option>
+                  <option value="Pro">Pro</option>
                 </select>
                 <select className="as-select" value={status} onChange={reset(setStatus)} aria-label="Status">
                   <option value="All">All Status</option>
@@ -192,39 +226,42 @@ export default function SubscriptionPaymentsPage() {
               </div>
             </div>
 
-            <div className="as-table" role="table" aria-label="Subscription payments">
-              <div className={`${TR} as-th max-[1100px]:hidden`} role="row">
-                <span>Transaction</span><span>Shop</span><span>Plan</span><span>Amount</span><span>Method</span><span>Date &amp; Time</span><span>Status</span><span>Action</span>
-              </div>
-
-              {visible.length === 0 && <p className="as-empty">No transactions match your search or filters.</p>}
-
-              {visible.map((t, i) => (
-                <div key={t.id} className={ROW} role="row" style={{ animationDelay: `${i * 80 + 500}ms` }}>
-                  <div className={AREA.id}><strong className={MAIN}>{t.id}</strong><small className={SUB}>{t.ref}</small></div>
-                  <div className={AREA.shop}><strong className={MAIN}>{t.shop}</strong><small className={SUB}>{t.owner}</small></div>
-                  <div className={AREA.plan}><i className="as-tag" data-plan={t.plan === 'Professional' ? 'pro' : 'business'}>{t.plan}</i></div>
-                  <div className={`${AREA.amt} text-base font-extrabold text-[var(--text-primary)]`}>{inr(t.amount)}</div>
-                  <div className={`${AREA.method} flex items-center gap-2 text-[0.85rem] font-semibold text-[var(--text-secondary)]`}><span className="shrink-0 text-[var(--text-muted)]"><Icon size={16}>{METHOD_ICON[t.method]}</Icon></span>{t.method}</div>
-                  <div className={AREA.date}><strong className={MAIN}>{t.date}</strong><small className={SUB}>{t.time}</small></div>
-                  <div className={AREA.status}><i className={STATUS_CLASS[t.status]}>{t.status}</i></div>
-                  <div className={AREA.act}>
-                    <button type="button" className="as-btn" onClick={() => setReceipt(t)}><Icon size={15}>{ICONS.eye}</Icon>View</button>
-                  </div>
+            <div className="as-table-wrap">
+              <div className="as-table min-w-[700px] max-[1100px]:min-w-0" role="table" aria-label="Subscription payments">
+                <div className={`${TR} as-th max-[1100px]:hidden`} role="row">
+                  <span>Transaction</span>
+                  <span>Shop</span>
+                  <span>Plan</span>
+                  <span>Amount</span>
+                  <span>Method</span>
+                  <span>Date &amp; Time</span>
                 </div>
-              ))}
+                
+                {visible.length === 0 && <p className="as-empty">No transactions match your search or filters.</p>}
+
+                {visible.map((t, i) => (
+                  <div key={t.id} className={ROW} role="row" style={{ animationDelay: `${i * 80 + 500}ms` }}>
+                    <div className={AREA.id}><strong className={MAIN}>{t.id}</strong><small className={SUB}>{t.ref}</small></div>
+                    <div className={AREA.shop}><strong className={MAIN}>{t.shop}</strong><small className={SUB}>{t.owner}</small></div>
+                    <div className={AREA.plan}><i className="as-tag" data-plan={t.plan.toLowerCase()}>{t.plan}</i></div>
+                    <div className={`${AREA.amt} text-base font-extrabold text-[var(--text-primary)]`}>{inr(t.amount)}</div>
+                    <div className={`${AREA.method} flex items-center gap-2 text-[0.85rem] font-semibold text-[var(--text-secondary)]`}><span className="shrink-0 text-[var(--text-muted)]"><Icon size={16}>{METHOD_ICON[t.method]}</Icon></span>{t.method}</div>
+                    <div className={AREA.date}><strong className={MAIN}>{t.date}</strong><small className={SUB}>{t.time}</small></div>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <footer className="mt-3.5 flex flex-wrap items-center justify-between gap-3 max-md:flex-col max-md:items-start">
-              <p className="m-0 text-[0.85rem] text-[var(--text-muted)]">Showing {filtered.length === 0 ? 0 : start + 1} – {Math.min(start + PAGE_SIZE, filtered.length)} of {filtered.length} transactions</p>
-              <nav className="flex items-center gap-1.5" aria-label="Pagination">
-                <button type="button" className={PAGER} onClick={() => setPage(Math.max(1, safePage - 1))} disabled={safePage === 1} aria-label="Previous page"><Icon>{ICONS.left}</Icon></button>
-                {Array.from({ length: totalPages }, (_, n) => n + 1).map((n) => (
-                  <button key={n} type="button" className={PAGER} data-active={n === safePage} aria-current={n === safePage ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>
-                ))}
-                <button type="button" className={PAGER} onClick={() => setPage(Math.min(totalPages, safePage + 1))} disabled={safePage >= totalPages} aria-label="Next page"><Icon>{ICONS.right}</Icon></button>
-              </nav>
-            </footer>
+            {/* Pagination Footer */}
+            <Pagination
+              currentPage={safePage}
+              totalPages={totalPages}
+              totalItems={filtered.length}
+              pageSize={PAGE_SIZE}
+              itemName="transactions"
+              onPageChange={(p) => setPage(p)}
+              className="mt-4 rounded-b-2xl"
+            />
           </section>
         </div>
       </main>

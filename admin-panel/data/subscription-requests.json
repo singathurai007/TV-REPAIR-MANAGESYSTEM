@@ -1,29 +1,63 @@
 [
   {
-    "id": "req-1795173613576",
-    "shop": "vs",
-    "owner": "vison",
-    "email": "visionsam26@gmail.com",
+    "id": "req-1795768863930",
+    "shop": "SS",
+    "owner": "SAM",
+    "email": "singathuraic@gmail.com",
     "plan": "pro",
-    "billing": "yearly",
-    "amount": "$26.99",
+    "billing": "monthly",
+    "amount": "₹500",
     "status": "Active",
-    "createdAt": "2026-11-20T11:36:00.714Z",
-    "expiry": "Nov 20, 2027",
-    "approvedAt": "2026-11-20T12:08:49.441Z"
+    "createdAt": "2026-11-27T09:12:54.427Z",
+    "expiry": "Dec 27, 2026",
+    "leadLimit": 9,
+    "approvedAt": "2026-11-27T09:13:16.464Z",
+    "tenantUserLimit": 0
   },
   {
-    "id": "req-1795165058991",
-    "shop": "durai",
-    "owner": "singathurai",
-    "email": "singathuraic@gmail.com",
+    "id": "req-1795695885513",
+    "shop": "cmsingathurai TV Service",
+    "owner": "cmsingathurai",
+    "email": "cmsingathurai@gmail.com",
     "plan": "basic",
-    "billing": "yearly",
-    "amount": "$6.99",
-    "status": "Pending Approval",
-    "createdAt": "2026-11-23T04:49:55.744Z",
-    "expiry": "-",
-    "approvedAt": "2026-11-23T04:35:15.094Z"
+    "billing": "monthly",
+    "amount": "₹200",
+    "status": "Active",
+    "createdAt": "2026-11-26T12:24:45.513Z",
+    "expiry": "Dec 26, 2026",
+    "leadLimit": 5,
+    "approvedAt": "2026-11-26T12:28:23.985Z",
+    "tenantUserLimit": 5
+  },
+  {
+    "id": "req-test-free",
+    "shop": "Free Trial Shop",
+    "owner": "Free Owner",
+    "email": "free.shop@test.com",
+    "plan": "free",
+    "billing": "monthly",
+    "amount": "?0",
+    "status": "Active",
+    "createdAt": "2026-11-24T10:00:00.000Z",
+    "expiry": "Dec 24, 2026",
+    "leadLimit": 3,
+    "tenantUserLimit": 0,
+    "approvedAt": "2026-11-25T08:46:06.085Z"
+  },
+  {
+    "id": "req-1795410226741",
+    "shop": "singam",
+    "owner": "singathurai G8 CC-CLOUD COMPUTING",
+    "email": "chellamuthumalarvizhi@gmail.com",
+    "plan": "pro",
+    "billing": "monthly",
+    "amount": "₹999",
+    "status": "Active",
+    "createdAt": "2026-11-23T11:53:23.143Z",
+    "expiry": "Dec 23, 2026",
+    "approvedAt": "2026-11-26T12:15:26.381Z",
+    "leadLimit": 9,
+    "tenantUserLimit": 5
   },
   {
     "id": "req-1",
@@ -32,11 +66,12 @@
     "email": "murugan@sritv.com",
     "plan": "pro",
     "billing": "yearly",
-    "amount": "$26.99",
+    "amount": "₹26.99",
     "status": "Active",
     "createdAt": "2026-11-20T10:00:00.000Z",
     "expiry": "Nov 20, 2027",
-    "approvedAt": "2026-11-20T09:37:49.851Z"
+    "approvedAt": "2026-11-23T10:27:45.002Z",
+    "leadLimit": 9
   },
   {
     "id": "req-2",
@@ -45,7 +80,7 @@
     "email": "alex@apextv.com",
     "plan": "starter",
     "billing": "yearly",
-    "amount": "$16.99",
+    "amount": "₹16.99",
     "status": "Active",
     "createdAt": "2026-11-20T11:00:00.000Z",
     "expiry": "Jan 15, 2027"
@@ -57,7 +92,7 @@
     "email": "vikram@smarttv.com",
     "plan": "basic",
     "billing": "yearly",
-    "amount": "$6.99",
+    "amount": "₹6.99",
     "status": "Active",
     "createdAt": "2026-11-20T11:30:00.000Z",
     "expiry": "Feb 10, 2027"
@@ -69,9 +104,12 @@
     "email": "ramesh@freetv.com",
     "plan": "free",
     "billing": "yearly",
-    "amount": "$0",
+    "amount": "₹0",
     "status": "Active",
     "createdAt": "2026-11-20T12:00:00.000Z",
-    "expiry": "Forever"
+    "expiry": "Dec 24, 2026",
+    "approvedAt": "2026-11-24T12:23:06.303Z",
+    "leadLimit": 3,
+    "tenantUserLimit": 0
   }
 ]

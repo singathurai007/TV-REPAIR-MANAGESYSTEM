@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GOOGLE_CLIENT_ID, googleLogin, getShopProfile } from '../lib/api';
+import { GOOGLE_CLIENT_ID, googleLogin, getShopProfile, checkActiveSubscription } from '../lib/api';
+import { setMyPlan } from '../lib/mechanic-plan';
 
 export default function GoogleAuthButton({
   onError,
@@ -66,11 +67,37 @@ export default function GoogleAuthButton({
                 let hasShop = data?.user?.hasShopProfile;
                 let isApproved = data?.user?.isApproved;
 
-                if (hasShop === undefined) {
+                const userEmail = data?.user?.email || '';
+                const isStaff = data?.user?.role === 'TENANT_STAFF' || data?.user?.isStaffOnly;
+                if (typeof window !== 'undefined') {
+                  sessionStorage.setItem('auth_user_email', userEmail);
+                  localStorage.setItem('auth_user_email', userEmail);
+                  sessionStorage.setItem('auth_user_role', isStaff ? 'employee' : 'owner');
+                  localStorage.setItem('auth_user_role', isStaff ? 'employee' : 'owner');
+                  if (!isStaff) {
+                    sessionStorage.removeItem('auth_parent_shop');
+                    localStorage.removeItem('auth_parent_shop');
+                    sessionStorage.removeItem('auth_staff_name');
+                    localStorage.removeItem('auth_staff_name');
+                  }
+                }
+
+                if (hasShop === undefined && userEmail) {
                   try {
-                    const profile = await getShopProfile(data?.user?.email);
+                    const profile = await getShopProfile(userEmail);
                     hasShop = !!profile?.isAlreadyRegistered;
                     isApproved = !!profile?.isApproved;
+                  } catch {}
+                }
+
+                // Check active subscription
+                let subCheck = { isActive: false, plan: null };
+                if (hasShop && isApproved && userEmail) {
+                  try {
+                    subCheck = await checkActiveSubscription(userEmail);
+                    if (subCheck.isActive && subCheck.plan) {
+                      setMyPlan(subCheck.plan);
+                    }
                   } catch {}
                 }
 
@@ -78,6 +105,8 @@ export default function GoogleAuthButton({
                   router.push('/profile-setup');
                 } else if (!isApproved) {
                   router.push('/admin-aces');
+                } else if (subCheck.isActive) {
+                  router.push('/mechanic-leads');
                 } else {
                   router.push('/Subscription');
                 }

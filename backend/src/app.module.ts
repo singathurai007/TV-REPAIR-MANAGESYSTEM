@@ -6,6 +6,8 @@ import { AuthModule } from './auth/auth.module.js';
 import { ShopProfileModule } from './shop-profile/shop-profile.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { SubscriptionsModule } from './subscriptions/subscriptions.module.js';
+import { TenantUsersModule } from './tenant-users/tenant-users.module.js';
+import { ShopStatusesModule } from './shop-statuses/shop-statuses.module.js';
 
 @Module({
   imports: [
@@ -14,6 +16,8 @@ import { SubscriptionsModule } from './subscriptions/subscriptions.module.js';
     ShopProfileModule,
     PaymentsModule,
     SubscriptionsModule,
+    TenantUsersModule,
+    ShopStatusesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
 import MobileTopBar from '../component/MobileTopBar';
+import Pagination from '../component/Pagination';
 // Customer leads: pick a lead on the left, see the ONE shop that received it on the right.
 // Everything below is DEMO data: replace SHOPS and INITIAL_LEADS with your API response
 // (each lead points to its shop with `shopId`).
@@ -43,12 +44,21 @@ const INITIAL_LEADS = [
 const STATUS_STYLE = {
   New: 'bg-[rgba(239,68,68,0.12)] text-[#dc2626] dark:text-[#f87171]',
   Viewed: 'bg-[rgba(59,130,246,0.14)] text-[#2563eb] dark:text-[#60a5fa]',
+  Contacted: 'bg-[rgba(234,179,8,0.16)] text-[#ca8a04]',
   Booked: 'bg-[rgba(16,185,129,0.14)] text-[#059669] dark:text-[#34d399]',
   Resolved: 'bg-[rgba(16,185,129,0.14)] text-[#059669] dark:text-[#34d399]',
+  Success: 'bg-[rgba(139,92,246,0.16)] text-[#8b5cf6]',
+  'Lead Success': 'bg-[rgba(139,92,246,0.16)] text-[#8b5cf6]',
   Pending: 'bg-[color:var(--bg-surface-2)] text-[color:var(--text-secondary)]',
 };
 const PAGE_SIZE = 5; // leads per page (left / right arrows)
-const STATUSES = ['New', 'Viewed', 'Booked', 'Pending', 'Resolved'];
+const PILL_EXTRA = [
+  'bg-[rgba(6,182,212,0.16)] text-[#0891b2]',
+  'bg-[rgba(236,72,153,0.16)] text-[#db2777]',
+  'bg-[rgba(99,102,241,0.16)] text-[#6366f1]',
+  'bg-[rgba(20,184,166,0.16)] text-[#0d9488]',
+  'bg-[rgba(249,115,22,0.16)] text-[#ea580c]',
+];
 const TONES = ['#6366f1', '#06b6d4', '#ec4899', '#f59e0b', '#10b981', '#ef4444'];
 const initials = (n) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const stroke = { fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -62,7 +72,11 @@ function Avatar({ name, id, size = 'h-11 w-11' }) {
 }
 
 function StatusPill({ status }) {
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>{status}</span>;
+  const st = status || 'New';
+  const pillClass =
+    STATUS_STYLE[st] ||
+    PILL_EXTRA[[...String(st)].reduce((acc, c) => acc + c.charCodeAt(0), 0) % PILL_EXTRA.length];
+  return <span className={`inline-flex shrink-0 items-center rounded-full px-3 py-1 text-xs font-semibold ${pillClass}`}>{st}</span>;
 }
 
 /* Small decorative trend line inside each stat card */
@@ -98,11 +112,15 @@ export default function AdminLeadsPage() {
 
   // Load live customer leads from Prisma PostgreSQL database (Deduplicating by customer phone)
   useEffect(() => {
-    fetch('http://localhost:3000/bookings')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
+    let isMounted = true;
+
+    const loadLeads = async () => {
+      try {
+        const res = await fetch('http://localhost:3000/bookings', { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
         const list = Array.isArray(data) ? data : (data?.leads || []);
-        if (list.length > 0) {
+        if (list.length > 0 && isMounted) {
           const seen = new Set();
           const unique = [];
           for (const item of list) {
@@ -123,21 +141,48 @@ export default function AdminLeadsPage() {
                 ago: item.ago || 'Recent',
                 prefDate: item.prefDate || 'Today',
                 prefTime: item.prefTime || '10:00 AM',
-                shopId: SHOPS[item.shopId] ? item.shopId : 's1',
+                shop: item.shop || null,
+                shopId: item.shopId || null,
+                shopName: item.shopName,
+                shopOwner: item.shopOwner,
+                shopPhone: item.shopPhone,
+                shopLocation: item.shopLocation,
+                shopServices: item.shopServices,
+                shopVerified: item.shopVerified,
               });
             }
           }
           if (unique.length > 0) {
             setLeads(unique);
-            setSelectedId(unique[0].id);
+            setSelectedId((prev) => (prev ? prev : unique[0].id));
           }
         }
-      })
-      .catch((err) => console.error('Error fetching leads from Prisma database:', err));
+      } catch (err) {
+        console.error('Error fetching leads from database:', err);
+      }
+    };
+
+    loadLeads();
+    const interval = setInterval(loadLeads, 3000);
+    window.addEventListener('focus', loadLeads);
+
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+      window.removeEventListener('focus', loadLeads);
+    };
   }, []);
 
   const lead = leads.find((l) => l.id === selectedId) || leads[0];
-  const shop = SHOPS[lead?.shopId] || SHOPS.s1;
+  const shop = lead?.shop || (lead?.shopName && lead.shopName !== 'No Shop Assigned' ? {
+    name: lead.shopName,
+    owner: lead.shopOwner || '—',
+    phone: lead.shopPhone || '—',
+    location: lead.shopLocation || lead.area || 'Gandhipuram, Coimbatore',
+    verified: lead.shopVerified ?? true,
+    services: Array.isArray(lead.shopServices) && lead.shopServices.length > 0 ? lead.shopServices : ['LED TV Repair', 'LCD TV Repair', 'Smart TV Repair', 'Display Replacement'],
+    image: '/smart-tv.jpg',
+  } : null) || (lead?.shopId && SHOPS[lead.shopId]) || SHOPS.s1;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -160,17 +205,41 @@ export default function AdminLeadsPage() {
     { label: 'Converted Bookings', value: count('Booked') + count('Resolved'), color: '#10b981', bg: 'rgba(16,185,129,0.14)', icon: <><circle cx="12" cy="12" r="9" /><path d="m8 12 3 3 5-6" /></> },
     { label: 'Pending Leads', value: count('Pending') + count('New'), color: '#8b5cf6', bg: 'rgba(139,92,246,0.14)', icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
   ];
+  const availableStatuses = useMemo(() => {
+    const defaults = ['New', 'Viewed', 'Booked', 'Contacted', 'Pending', 'Resolved', 'Success'];
+    const custom = (leads || []).map((l) => l.status).filter((s) => s && !defaults.includes(s));
+    return Array.from(new Set([...defaults, ...custom]));
+  }, [leads]);
+
   const selectLead = (l) => {
     setSelectedId(l.id);
     // opening a new lead marks it as viewed
-    if (l.status === 'New') setLeads((p) => p.map((x) => (x.id === l.id ? { ...x, status: 'Viewed' } : x)));
+    if (l.status === 'New') {
+      setLeads((p) => p.map((x) => (x.id === l.id ? { ...x, status: 'Viewed' } : x)));
+      fetch(`http://localhost:3000/bookings/${l.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Viewed' }),
+      }).catch(() => {});
+    }
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     }
   };
 
-
-  const resolve = () => setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
+  const resolve = async () => {
+    if (!lead?.id) return;
+    setLeads((p) => p.map((x) => (x.id === lead.id ? { ...x, status: 'Resolved' } : x)));
+    try {
+      await fetch(`http://localhost:3000/bookings/${lead.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'Resolved' }),
+      });
+    } catch (err) {
+      console.error('Failed to update status to Resolved:', err);
+    }
+  };
   return (
     <div className="um-layout">
       <Sidebar active="leads" />
@@ -192,7 +261,6 @@ export default function AdminLeadsPage() {
               <div className="as-top-right">
                 <div className="as-user">
                   <span className="as-avatar">AD</span>
-                  <div><strong>Admin</strong><small>Super Admin</small></div>
 
                 </div>
               </div>
@@ -233,7 +301,7 @@ export default function AdminLeadsPage() {
                 </div>
                 <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} aria-label="Filter by status" className="um-input um-input-sm w-auto cursor-pointer">
                   <option value="All">All Status</option>
-                  {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  {availableStatuses.map((s) => <option key={s} value={s}>{s}</option>)}
                 </select>
               </div>
 
@@ -266,23 +334,16 @@ export default function AdminLeadsPage() {
                 {filtered.length === 0 && <li className="py-10 text-center text-sm text-[color:var(--text-muted)]">No leads match your filters.</li>}
               </ul>
 
-              {/* Pagination: left / right arrows */}
-              <nav className="mt-3 flex items-center justify-between gap-3 border-t border-[color:var(--border)] pt-3" aria-label="Leads pagination">
-                <span className="text-xs text-[color:var(--text-muted)]">
-                  {filtered.length ? `${start + 1}–${start + pageLeads.length} of ${filtered.length}` : '0 of 0'}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => setPage(current - 1)} disabled={current === 1} aria-label="Previous page"
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] text-[color:var(--text-secondary)] transition-colors hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[color:var(--border)] disabled:hover:text-[color:var(--text-secondary)]">
-                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><path d="m15 18-6-6 6-6" /></svg>
-                  </button>
-                  <span className="min-w-[3.25rem] text-center text-xs font-semibold text-[color:var(--text-primary)]">{current} / {pages}</span>
-                  <button type="button" onClick={() => setPage(current + 1)} disabled={current === pages} aria-label="Next page"
-                    className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[color:var(--border)] text-[color:var(--text-secondary)] transition-colors hover:border-[color:var(--accent)] hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-[color:var(--border)] disabled:hover:text-[color:var(--text-secondary)]">
-                    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" {...stroke}><path d="m9 18 6-6-6-6" /></svg>
-                  </button>
-                </div>
-              </nav>
+              {/* Pagination Footer */}
+              <Pagination
+                currentPage={current}
+                totalPages={pages}
+                totalItems={filtered.length}
+                pageSize={PAGE_SIZE}
+                itemName="leads"
+                onPageChange={(p) => setPage(p)}
+                className="mt-4 rounded-xl"
+              />
             </section>
 
             {/* ===== Selected lead's shop ===== */}
@@ -297,26 +358,25 @@ export default function AdminLeadsPage() {
                   </div>
                   <div className="flex gap-2">
                     <a href={`tel:+91${shop.phone}`} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-1.5 text-xs font-bold text-[#dc2626] no-underline">Call Shop</a>
-                    <button type="button" className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/70 px-3.5 py-1.5 text-xs font-bold text-white">View Profile</button>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 p-4 sm:p-5 md:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_200px]">
                   <div className="relative h-[170px] overflow-hidden rounded-xl md:h-full md:min-h-[200px]">
-                    <Image src={shop.image} alt={shop.name} fill sizes="220px" className="object-cover" />
+                    <Image src={shop.image || '/smart-tv.jpg'} alt={shop.name || 'Shop'} fill sizes="220px" className="object-cover" />
                     <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-semibold text-white">✓ Trusted Shop</span>
                   </div>
 
                   <div className="min-w-0 pl-35 w-170">
                     <h3 className="mb-2 text-base font-bold text-[color:var(--text-primary)]">Shop Information</h3>
                     <dl className="grid grid-cols-[auto_1fr] gap-x-1 gap-y-1.5 text-sm ">
-                      <dt className="text-[color:var(--text-muted)]">Shop Owner : </dt><dd className="font-semibold text-[color:var(--text-primary)]">{shop.owner}</dd>
-                      <dt className="text-[color:var(--text-muted)]">Contact :</dt><dd className="font-semibold text-[color:var(--text-primary)]">+91 {shop.phone}</dd>
-                      <dt className="text-[color:var(--text-muted)]">Location :</dt><dd className="font-semibold text-[color:var(--text-primary)]">{shop.location}</dd>
+                      <dt className="text-[color:var(--text-muted)]">Shop Owner : </dt><dd className="font-semibold text-[color:var(--text-primary)]">{shop.owner || '—'}</dd>
+                      <dt className="text-[color:var(--text-muted)]">Contact :</dt><dd className="font-semibold text-[color:var(--text-primary)]">{shop.phone ? `+91 ${shop.phone}` : '—'}</dd>
+                      <dt className="text-[color:var(--text-muted)]">Location :</dt><dd className="font-semibold text-[color:var(--text-primary)]">{shop.location || '—'}</dd>
                     </dl>
                     <h3 className="mb-2 mt-4 border-t border-[color:var(--border)] pt-4 text-base font-bold text-[color:var(--text-primary)]">Services Offered</h3>
                     <ul className="grid grid-cols-1 gap-1.5 text-sm text-[color:var(--text-secondary)] sm:grid-cols-2">
-                      {shop.services.map((s) => (
+                      {(shop.services || ['LED TV Repair', 'Smart TV Repair']).map((s) => (
                         <li key={s} className="flex items-center gap-2"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#16a34a] text-[10px] text-white">✓</span>{s}</li>
                       ))}
                     </ul>

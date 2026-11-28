@@ -252,6 +252,12 @@ export default function ProfileSetupPage() {
             return;
         }
 
+        const role = typeof window !== 'undefined' ? (sessionStorage.getItem("auth_user_role") || localStorage.getItem("auth_user_role")) : null;
+        if (role === "employee") {
+            router.replace("/mechanic-leads");
+            return;
+        }
+
         // If user already filled shop profile, redirect appropriately
         getShopProfile().then((data) => {
             if (data?.isAlreadyRegistered) {

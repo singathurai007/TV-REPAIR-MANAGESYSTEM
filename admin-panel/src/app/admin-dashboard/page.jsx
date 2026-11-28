@@ -1,63 +1,67 @@
 'use client';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
 import MobileTopBar from '@/app/component/MobileTopBar';
+import Pagination from '../component/Pagination';
 
-// Overview dashboard. User management is NOT here (it has its own page).
-// Styles: `dash-*` + shared `um-*` / `sb-*` / `mtb-*` / `bn-*` classes in app/globals.css.
-// All numbers below are demo data: replace `getDashboardData()` with your API call.
-
-/* ------------------------------------------------------------------ */
-/* Demo data (deterministic: no Math.random, so no hydration mismatch) */
-/* ------------------------------------------------------------------ */
 const RANGES = [
   { key: '7d', label: '7 days', days: 7 },
   { key: '30d', label: '30 days', days: 30 },
   { key: '90d', label: '90 days', days: 90 },
 ];
 
-function getDashboardData(days) {
-  const bookings = [];
-  const signups = [];
-  for (let i = 0; i < days; i++) {
-    const wave = Math.sin((i / days) * Math.PI * 3.2) * 6;
-    bookings.push(Math.round(38 + wave + (i % 7 === 5 || i % 7 === 6 ? 9 : 0) + (i * 18) / days));
-    signups.push(Math.round(12 + Math.cos((i / days) * Math.PI * 2.4) * 4 + (i * 6) / days));
+function formatTimeAgo(dateInput, nowTime = 0) {
+  if (!dateInput) return 'Recent';
+  const date = new Date(dateInput);
+  const time = date.getTime();
+  if (isNaN(time)) return 'Recent';
+  if (!nowTime) {
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }
-  const sum = (a) => a.reduce((x, y) => x + y, 0);
-  return {
-    kpis: {
-      totalUsers: { value: 12480, delta: 8.2 },
-      customers: { value: 11236, delta: 7.9 },
-      mechanics: { value: 1244, delta: 12.4 },
-      pending: { value: 37, delta: -5.1 },
-      bookings: { value: sum(bookings), delta: 14.6, suffix: `in last ${days} days` },
-    },
-    bookings,
-    signups,
-  };
+  const diffMs = nowTime - time;
+  if (diffMs < 0) return 'Just now';
+  const diffMins = Math.floor(diffMs / (60 * 1000));
+  if (diffMins < 1) return 'Just now';
+  if (diffMins < 60) return `${diffMins} min ago`;
+  const diffHours = Math.floor(diffMins / 60);
+  if (diffHours < 24) return `${diffHours} hr ago`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays} days ago`;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-const POPULAR_SERVICES = [
-  { name: 'Screen replacement', count: 1284 },
-  { name: 'Backlight / panel repair', count: 962 },
-  { name: 'Power board repair', count: 741 },
-  { name: 'Software / firmware fix', count: 603 },
-  { name: 'Wall-mount installation', count: 455 },
-  { name: 'Sound & HDMI issues', count: 318 },
-];
+function computeTrend(days, bookingsList = [], usersList = [], nowTime = 0) {
+  const bookingsByDay = new Array(days).fill(0);
+  const signupsByDay = new Array(days).fill(0);
+  if (!nowTime) return { bookings: bookingsByDay, signups: signupsByDay };
 
-const ACTIVITIES = [
-  { id: 1, type: 'booking', text: 'New booking #BK-20418 for Screen replacement', who: 'Priya Sharma', time: '2 min ago' },
-  { id: 2, type: 'mechanic', text: 'Mechanic registration submitted, awaiting review', who: 'Rahul Electronics', time: '14 min ago' },
-  { id: 3, type: 'done', text: 'Booking #BK-20409 marked completed', who: 'Anil Kumar', time: '31 min ago' },
-  { id: 4, type: 'approval', text: 'Mechanic profile approved', who: 'TV Care Centre', time: '1 hr ago' },
-  { id: 5, type: 'cancel', text: 'Booking #BK-20397 was cancelled by the customer', who: 'Sneha Reddy', time: '2 hr ago' },
-  { id: 6, type: 'booking', text: 'New booking #BK-20395 for Power board repair', who: 'Mohit Verma', time: '3 hr ago' },
-  { id: 7, type: 'mechanic', text: 'Mechanic registration submitted, awaiting review', who: 'Sai Display Works', time: '5 hr ago' },
-];
+  for (const b of bookingsList) {
+    if (!b.createdAt) continue;
+    const d = new Date(b.createdAt);
+    const diffMs = nowTime - d.getTime();
+    const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+    if (diffDays >= 0 && diffDays < days) {
+      const idx = (days - 1) - diffDays;
+      bookingsByDay[idx] = (bookingsByDay[idx] || 0) + 1;
+    }
+  }
+
+  for (const u of usersList) {
+    const created = u.createdAt || u.joinedDate;
+    if (!created) continue;
+    const d = new Date(created);
+    const diffMs = nowTime - d.getTime();
+    const diffDays = Math.floor(diffMs / (24 * 60 * 60 * 1000));
+    if (diffDays >= 0 && diffDays < days) {
+      const idx = (days - 1) - diffDays;
+      signupsByDay[idx] = (signupsByDay[idx] || 0) + 1;
+    }
+  }
+
+  return { bookings: bookingsByDay, signups: signupsByDay };
+}
 
 const ACTIVITY_META = {
   booking: { label: 'Booking', tone: 'blue', icon: <><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></> },
@@ -76,7 +80,7 @@ const Icon = ({ children, size = 20 }) => (
 );
 
 function niceMax(v) {
-  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const p = Math.pow(10, Math.floor(Math.log10(Math.max(1, v))));
   const n = v / p;
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 }
@@ -113,23 +117,23 @@ function Kpi({ label, value, delta, hint, tone = 'red', icon, href, cta, goodWhe
 /* ------------------------------------------------------------------ */
 /* Area / line chart (inline SVG, hover tooltip)                      */
 /* ------------------------------------------------------------------ */
-function TrendChart({ bookings, signups }) {
+function TrendChart({ bookings = [], signups = [] }) {
   const [hover, setHover] = useState(null);
   const W = 640, H = 260, L = 38, R = 12, T = 14, B = 28;
-  const n = bookings.length;
-  const max = niceMax(Math.max(...bookings, ...signups) * 1.08);
-  const x = (i) => L + (i * (W - L - R)) / (n - 1);
+  const n = bookings.length || 1;
+  const max = niceMax(Math.max(...bookings, ...signups, 1) * 1.08);
+  const x = (i) => L + (i * (W - L - R)) / Math.max(1, n - 1);
   const y = (v) => T + (1 - v / max) * (H - T - B);
   const line = (arr) => arr.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
   const area = `${line(bookings)} L${x(n - 1)},${H - B} L${x(0)},${H - B} Z`;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(max * t));
+  const ticks = Array.from(new Set([0, 0.25, 0.5, 0.75, 1].map((t) => Math.round(max * t))));
   const labelEvery = n <= 7 ? 1 : n <= 30 ? 5 : 15;
-  const step = (W - L - R) / (n - 1);
+  const step = (W - L - R) / Math.max(1, n - 1);
 
   return (
     <div className="dash-chart">
       <svg viewBox={`0 0 ${W} ${H}`} role="img"
-        aria-label={`Bookings and new sign-ups for the last ${n} days. Latest day: ${bookings[n - 1]} bookings, ${signups[n - 1]} sign-ups.`}
+        aria-label={`Bookings and new sign-ups for the last ${n} days. Latest day: ${bookings[n - 1] || 0} bookings, ${signups[n - 1] || 0} sign-ups.`}
         onMouseLeave={() => setHover(null)}>
         <defs>
           <linearGradient id="dashArea" x1="0" y1="0" x2="0" y2="1">
@@ -137,29 +141,29 @@ function TrendChart({ bookings, signups }) {
             <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
           </linearGradient>
         </defs>
-        {ticks.map((t) => (
-          <g key={t}>
+        {ticks.map((t, idx) => (
+          <g key={`tick-${t}-${idx}`}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="dash-grid" />
             <text x={L - 8} y={y(t) + 4} textAnchor="end" className="dash-axis">{t}</text>
           </g>
         ))}
-        {bookings.map((_, i) => (i % labelEvery === 0 || i === n - 1) && (
-          <text key={i} x={x(i)} y={H - 8} textAnchor="middle" className="dash-axis">
+        {bookings.map((_, i) => (i % labelEvery === 0 || i === n - 1) ? (
+          <text key={`x-lbl-${i}`} x={x(i)} y={H - 8} textAnchor="middle" className="dash-axis">
             {n - 1 - i === 0 ? 'Today' : `-${n - 1 - i}d`}
           </text>
-        ))}
+        ) : null)}
         <path d={area} fill="url(#dashArea)" />
         <path d={line(bookings)} className="dash-line dash-line-main" />
         <path d={line(signups)} className="dash-line dash-line-alt" />
         {hover !== null && (
           <g>
             <line x1={x(hover)} x2={x(hover)} y1={T} y2={H - B} className="dash-cross" />
-            <circle cx={x(hover)} cy={y(bookings[hover])} r="4.5" className="dash-dot dash-dot-main" />
-            <circle cx={x(hover)} cy={y(signups[hover])} r="4.5" className="dash-dot dash-dot-alt" />
+            <circle cx={x(hover)} cy={y(bookings[hover] || 0)} r="4.5" className="dash-dot dash-dot-main" />
+            <circle cx={x(hover)} cy={y(signups[hover] || 0)} r="4.5" className="dash-dot dash-dot-alt" />
           </g>
         )}
         {bookings.map((_, i) => (
-          <rect key={i} x={x(i) - step / 2} y={T} width={step} height={H - T - B} fill="transparent"
+          <rect key={`hit-${i}`} x={x(i) - step / 2} y={T} width={step} height={H - T - B} fill="transparent"
             onMouseEnter={() => setHover(i)} onTouchStart={() => setHover(i)} />
         ))}
       </svg>
@@ -167,8 +171,8 @@ function TrendChart({ bookings, signups }) {
       {hover !== null && (
         <div className="dash-tip" style={{ left: `${(x(hover) / W) * 100}%` }} role="status">
           <strong>{n - 1 - hover === 0 ? 'Today' : `${n - 1 - hover} days ago`}</strong>
-          <span><i className="dash-swatch dash-swatch-main" /> Bookings <b>{bookings[hover]}</b></span>
-          <span><i className="dash-swatch dash-swatch-alt" /> New sign-ups <b>{signups[hover]}</b></span>
+          <span><i className="dash-swatch dash-swatch-main" /> Bookings <b>{bookings[hover] || 0}</b></span>
+          <span><i className="dash-swatch dash-swatch-alt" /> New sign-ups <b>{signups[hover] || 0}</b></span>
         </div>
       )}
 
@@ -188,15 +192,138 @@ function TrendChart({ bookings, signups }) {
 export default function AdminDashboardPage() {
   const [range, setRange] = useState('30d');
   const [filter, setFilter] = useState('all');
-  const days = RANGES.find((r) => r.key === range).days;
-  const data = useMemo(() => getDashboardData(days), [days]);
-  const topCount = POPULAR_SERVICES[0].count;
-  const totalServices = POPULAR_SERVICES.reduce((a, s) => a + s.count, 0);
+  const [activityPage, setActivityPage] = useState(1);
+  const [overview, setOverview] = useState(null);
+  const [nowTime, setNowTime] = useState(0);
 
-  const activities = ACTIVITIES.filter((a) =>
-    filter === 'all' ? true : filter === 'bookings' ? ['booking', 'done', 'cancel'].includes(a.type) : ['mechanic', 'approval'].includes(a.type));
+  useEffect(() => {
+    let isMounted = true;
+    async function fetchOverview() {
+      try {
+        const res = await fetch('http://localhost:3000/shop-profile/admin/overview', { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted) {
+            setOverview(data);
+            setNowTime(Date.now());
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching admin overview:', err);
+      }
+    }
+    fetchOverview();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
-  const k = data.kpis;
+  const days = RANGES.find((r) => r.key === range)?.days || 30;
+
+  // Real trend data computed from Prisma bookings and user signups
+  const trendData = useMemo(() => {
+    return computeTrend(days, overview?.bookings || [], overview?.users || [], nowTime);
+  }, [days, overview, nowTime]);
+
+  // Real popular services computed from Prisma bookings
+  const popularServices = useMemo(() => {
+    const list = overview?.bookings || [];
+    const map = {};
+    for (const b of list) {
+      const raw = (b.serviceType || b.service || 'LED TV Repair').trim();
+      map[raw] = (map[raw] || 0) + 1;
+    }
+
+    const items = Object.entries(map).map(([name, count]) => ({ name, count }));
+    items.sort((a, b) => b.count - a.count);
+
+    if (items.length === 0) {
+      return [
+        { name: 'LED TV Repair', count: 0 },
+        { name: 'Smart TV Repair', count: 0 },
+        { name: 'Power / Motherboard Issue', count: 0 },
+        { name: 'TV Installation', count: 0 },
+      ];
+    }
+    return items;
+  }, [overview]);
+
+  const topCount = Math.max(...popularServices.map((s) => s.count), 1);
+  const totalServices = popularServices.reduce((a, s) => a + s.count, 0) || 1;
+
+  // Real activities generated from Prisma bookings and registered mechanics
+  const realActivities = useMemo(() => {
+    const list = [];
+    const bookings = overview?.bookings || [];
+    const shops = overview?.shops || [];
+
+    // Real bookings (deduplicated)
+    for (const b of bookings) {
+      list.push({
+        id: `b-${b.id}`,
+        type: b.status === 'Completed' || b.status === 'Booked' ? 'done' : 'booking',
+        text: `Booking #BK-${20400 + b.id} for ${b.serviceType || 'TV Repair'} (${b.brand || 'TV'})`,
+        who: b.name || 'Customer',
+        timestamp: new Date(b.createdAt || 0).getTime(),
+        time: formatTimeAgo(b.createdAt, nowTime),
+      });
+    }
+
+    // Real mechanics / shops
+    for (const s of shops) {
+      const isApproved = s.isApproved;
+      list.push({
+        id: `s-${s.id}`,
+        type: isApproved ? 'approval' : 'mechanic',
+        text: isApproved
+          ? `Mechanic profile approved: ${s.shopName || 'Shop'}`
+          : `Mechanic registration submitted, awaiting review: ${s.shopName || 'Shop'}`,
+        who: s.ownerName || s.shopName || 'Mechanic',
+        timestamp: new Date(s.createdAt || 0).getTime(),
+        time: formatTimeAgo(s.createdAt, nowTime),
+      });
+    }
+
+    list.sort((a, b) => b.timestamp - a.timestamp);
+    return list;
+  }, [overview, nowTime]);
+
+  const activities = realActivities.filter((a) =>
+    filter === 'all'
+      ? true
+      : filter === 'bookings'
+      ? ['booking', 'done', 'cancel'].includes(a.type)
+      : ['mechanic', 'approval'].includes(a.type)
+  );
+
+  const ACTIVITY_PAGE_SIZE = 10;
+  const activityPages = Math.max(1, Math.ceil(activities.length / ACTIVITY_PAGE_SIZE));
+  const currentActivityPage = Math.min(activityPage, activityPages);
+  const startIdx = (currentActivityPage - 1) * ACTIVITY_PAGE_SIZE;
+  const pagedActivities = activities.slice(startIdx, startIdx + ACTIVITY_PAGE_SIZE);
+
+  // Original KPI numbers directly from Prisma database (no duplicates)
+  const totalUsersCount = overview?.summary?.totalUsers ?? (overview?.users?.length || 0);
+  const totalCustomersCount = overview?.summary?.customers ?? (overview?.bookings?.length || 0);
+  const mechanicsCount = overview?.summary?.mechanics ?? (overview?.shops?.length || 0);
+  const pendingCount = overview?.summary?.pendingApprovals ?? 0;
+  const totalBookingsCount = overview?.summary?.totalBookings ?? (overview?.bookings?.length || 0);
+
+  const k = {
+    totalUsers: { value: totalUsersCount, delta: 10, hint: 'registered accounts' },
+    customers: { value: totalCustomersCount, delta: 12, hint: 'unique customer leads' },
+    mechanics: { value: mechanicsCount, delta: 8, hint: 'registered providers' },
+    pending: {
+      value: pendingCount,
+      delta: 0,
+      hint: pendingCount === 0 ? 'all approved' : 'requires review',
+    },
+    bookings: {
+      value: totalBookingsCount,
+      delta: 14,
+      suffix: `in database`,
+    },
+  };
 
   return (
     <div className="um-layout">
@@ -230,7 +357,6 @@ export default function AdminDashboardPage() {
                 <div className="as-top-right">
                   <div className="as-user">
                     <span className="as-avatar">AD</span>
-                    <div><strong>Admin</strong><small>Super Admin</small></div>
                   </div>
                 </div>
               </div>
@@ -239,14 +365,14 @@ export default function AdminDashboardPage() {
 
           {/* ---------- KPI cards ---------- */}
           <section className="dash-kpis" aria-label="Key numbers">
-            <Kpi label="Total users" value={k.totalUsers.value} delta={k.totalUsers.delta} hint="vs previous period" tone="red"
+            <Kpi label="Total users" value={k.totalUsers.value} delta={k.totalUsers.delta} hint="registered accounts" tone="red"
               icon={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M23 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></>} />
-            <Kpi label="Total customers" value={k.customers.value} delta={k.customers.delta} hint="vs previous period" tone="blue"
+            <Kpi label="Total customers" value={k.customers.value} delta={k.customers.delta} hint="unique customer leads" tone="blue"
               icon={<><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>} />
-            <Kpi label="Registered mechanics" value={k.mechanics.value} delta={k.mechanics.delta} hint="vs previous period" tone="green"
+            <Kpi label="Registered mechanics" value={k.mechanics.value} delta={k.mechanics.delta} hint="registered providers" tone="green"
               icon={<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />} />
-            <Kpi label="Pending approvals" value={k.pending.value} delta={k.pending.delta} hint="mechanics waiting" tone="amber"
-              href="/admin/approvals" cta="Review" goodWhenDown
+            <Kpi label="Pending approvals" value={k.pending.value} delta={k.pending.delta} hint={k.pending.hint} tone="amber"
+              href="/admin-access" cta="Review" goodWhenDown
               icon={<><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>} />
             <Kpi label="Total bookings" value={k.bookings.value} delta={k.bookings.delta} hint={k.bookings.suffix} tone="violet"
               icon={<><rect x="3" y="4" width="18" height="18" rx="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" /></>} />
@@ -265,7 +391,7 @@ export default function AdminDashboardPage() {
                   <span><i className="dash-swatch dash-swatch-alt" /> New sign-ups</span>
                 </div>
               </div>
-              <TrendChart bookings={data.bookings} signups={data.signups} />
+              <TrendChart bookings={trendData.bookings} signups={trendData.signups} />
             </article>
 
             <article className="um-card dash-panel">
@@ -276,7 +402,7 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
               <ol className="dash-rank">
-                {POPULAR_SERVICES.map((s, i) => (
+                {popularServices.map((s, i) => (
                   <li key={s.name}>
                     <div className="dash-rank-row">
                       <span className="dash-rank-n">{i + 1}</span>
@@ -303,7 +429,7 @@ export default function AdminDashboardPage() {
               <div className="dash-seg" role="group" aria-label="Filter activities">
                 {[['all', 'All'], ['bookings', 'Bookings'], ['mechanics', 'Mechanics']].map(([key, label]) => (
                   <button key={key} type="button" data-active={filter === key}
-                    aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}</button>
+                    aria-pressed={filter === key} onClick={() => { setFilter(key); setActivityPage(1); }}>{label}</button>
                 ))}
               </div>
             </div>
@@ -311,21 +437,34 @@ export default function AdminDashboardPage() {
             {activities.length === 0 ? (
               <p className="dash-empty">No recent activity for this filter.</p>
             ) : (
-              <ul className="dash-feed">
-                {activities.map((a, i) => {
-                  const m = ACTIVITY_META[a.type];
-                  return (
-                    <li key={a.id} style={{ animationDelay: `${i * 50}ms` }}>
-                      <span className="dash-feed-icon" data-tone={m.tone}><Icon size={16}>{m.icon}</Icon></span>
-                      <div className="dash-feed-body">
-                        <p>{a.text}</p>
-                        <span>{a.who}</span>
-                      </div>
-                      <time>{a.time}</time>
-                    </li>
-                  );
-                })}
-              </ul>
+              <>
+                <ul className="dash-feed">
+                  {pagedActivities.map((a, i) => {
+                    const m = ACTIVITY_META[a.type];
+                    return (
+                      <li key={a.id} style={{ animationDelay: `${i * 50}ms` }}>
+                        <span className="dash-feed-icon" data-tone={m.tone}><Icon size={16}>{m.icon}</Icon></span>
+                        <div className="dash-feed-body">
+                          <p>{a.text}</p>
+                          <span>{a.who}</span>
+                        </div>
+                        <time>{a.time}</time>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {/* Pagination Footer */}
+                <Pagination
+                  currentPage={currentActivityPage}
+                  totalPages={activityPages}
+                  totalItems={activities.length}
+                  pageSize={ACTIVITY_PAGE_SIZE}
+                  itemName="activities"
+                  onPageChange={(p) => setActivityPage(p)}
+                  className="mt-4 rounded-xl"
+                />
+              </>
             )}
           </section>
 

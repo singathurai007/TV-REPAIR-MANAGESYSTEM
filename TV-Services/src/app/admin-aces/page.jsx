@@ -5,7 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ThemeSwitcher from '@/component/theme-toggle';
-import { getShopProfile, getAuthUserEmail } from '@/lib/api';
+import { getShopProfile, getAuthUserEmail, checkActiveSubscription } from '@/lib/api';
+import { setMyPlan } from '@/lib/mechanic-plan';
 
 export default function AdminAccessPage() {
     const router = useRouter();
@@ -28,9 +29,17 @@ export default function AdminAccessPage() {
                 if (profile?.isAlreadyRegistered && profile?.isApproved) {
                     setIsApproved(true);
                     setStatusMessage('Congratulations! Your shop has been approved by the Admin.');
-                    setTimeout(() => {
-                        router.push('/Subscription');
-                    }, 1000);
+                    const subCheck = await checkActiveSubscription(userEmail);
+                    if (subCheck.isActive) {
+                        if (subCheck.plan) setMyPlan(subCheck.plan);
+                        setTimeout(() => {
+                            router.push('/mechanic-leads');
+                        }, 1000);
+                    } else {
+                        setTimeout(() => {
+                            router.push('/Subscription');
+                        }, 1000);
+                    }
                 }
             } catch {
                 // Not authenticated or network issue
@@ -59,10 +68,20 @@ export default function AdminAccessPage() {
             const profile = await getShopProfile(userEmail);
             if (profile?.isAlreadyRegistered && profile?.isApproved) {
                 setIsApproved(true);
-                setStatusMessage('Shop approved! Redirecting you to subscription...');
-                setTimeout(() => {
-                    router.push('/Subscription');
-                }, 1000);
+                setStatusMessage('Shop approved! Checking your subscription status...');
+                const subCheck = await checkActiveSubscription(userEmail);
+                if (subCheck.isActive) {
+                    if (subCheck.plan) setMyPlan(subCheck.plan);
+                    setStatusMessage('Subscription active! Redirecting to Mechanic Leads...');
+                    setTimeout(() => {
+                        router.push('/mechanic-leads');
+                    }, 800);
+                } else {
+                    setStatusMessage('Shop approved! Redirecting you to subscription...');
+                    setTimeout(() => {
+                        router.push('/Subscription');
+                    }, 1000);
+                }
             } else {
                 setIsApproved(false);
                 setStatusMessage('Your shop profile is still under review by the Administrator. Please check again soon.');

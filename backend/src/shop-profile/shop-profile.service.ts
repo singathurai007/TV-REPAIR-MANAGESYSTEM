@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { promises as fs } from 'fs';
+import fsSync from 'fs';
 import path from 'path';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -110,6 +111,33 @@ export class ShopProfileService {
       }),
     ]);
 
+    // Deduplicate bookings by customer phone number so repeat inquiries are not counted multiple times
+    const seenBookingPhones = new Set<string>();
+    const uniqueBookings: any[] = [];
+    for (const b of bookings) {
+      const cleanPhone = (b.phone || '').replace(/\D/g, '');
+      const key = cleanPhone || `b-${b.id}`;
+      if (!seenBookingPhones.has(key)) {
+        seenBookingPhones.add(key);
+        uniqueBookings.push(b);
+      }
+    }
+
+    let pendingRequests = 0;
+    try {
+      const reqPath = path.join(process.cwd(), 'data', 'subscription-requests.json');
+      const raw = await fs.readFile(reqPath, 'utf8');
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) {
+        pendingRequests = list.filter((r: any) => r.status === 'Pending Approval').length;
+      }
+    } catch {
+      // ignore
+    }
+
+    const pendingShops = shops.filter((s) => !s.isApproved).length;
+    const totalPending = pendingShops + pendingRequests;
+
     const formattedUsers = users.map((u) => {
       const isMechanic = !!u.shopProfile;
       const isAdmin = u.role === 'ADMIN';
@@ -128,17 +156,34 @@ export class ShopProfileService {
       };
     });
 
+    let statusMap: Record<string, string> = {};
+    try {
+      const pBackend = path.join(process.cwd(), 'backend', 'data', 'lead-status.json');
+      const pData = path.join(process.cwd(), 'data', 'lead-status.json');
+      const statusPath = fsSync.existsSync(pBackend) ? pBackend : pData;
+      const rawStatus = await fs.readFile(statusPath, 'utf8');
+      statusMap = JSON.parse(rawStatus);
+    } catch {
+      // ignore
+    }
+
+    const formattedBookings = uniqueBookings.map((b) => ({
+      ...b,
+      status: statusMap[String(b.id)] || b.status || 'New',
+    }));
+
     return {
       success: true,
       summary: {
         totalUsers: users.length,
         mechanics: shops.length,
-        customers: bookings.length,
-        pendingApprovals: shops.filter((s) => !s.isApproved).length,
+        customers: uniqueBookings.length,
+        totalBookings: uniqueBookings.length,
+        pendingApprovals: totalPending,
       },
       users: formattedUsers,
       shops,
-      bookings,
+      bookings: formattedBookings,
     };
   }
 
@@ -301,10 +346,12 @@ export class ShopProfileService {
             ...(numId !== null ? [{ id: numId }] : []),
           ],
         },
+        include: { shopProfile: true },
       })
       .catch(() => null);
 
     const userEmail = user?.email || (isEmail ? rawStr : null);
+    const shopProfileId = user?.shopProfile?.id;
 
     // 1. Delete user from Prisma (cascades to shopProfile, subscriptions, emailOtps, passwordResetTokens)
     if (user) {
@@ -342,19 +389,27 @@ export class ShopProfileService {
           }
         }
 
-        const allocPath = path.join(process.cwd(), 'data', 'lead-allocations.json');
-        const allocData = await fs.readFile(allocPath, 'utf8').catch(() => null);
-        if (allocData) {
-          const allocs = JSON.parse(allocData);
-          let changed = false;
-          for (const key of Object.keys(allocs)) {
-            if (key.toLowerCase() === emailToClean) {
-              delete allocs[key];
-              changed = true;
+        const allocPaths = [
+          path.join(process.cwd(), 'backend', 'data', 'lead-allocations.json'),
+          path.join(process.cwd(), 'data', 'lead-allocations.json'),
+        ];
+        for (const allocPath of allocPaths) {
+          const allocData = await fs.readFile(allocPath, 'utf8').catch(() => null);
+          if (allocData) {
+            const allocs = JSON.parse(allocData);
+            let changed = false;
+            for (const key of Object.keys(allocs)) {
+              if (
+                key.toLowerCase() === emailToClean ||
+                (shopProfileId && key.toLowerCase() === `shop-${shopProfileId}`)
+              ) {
+                delete allocs[key];
+                changed = true;
+              }
             }
-          }
-          if (changed) {
-            await fs.writeFile(allocPath, JSON.stringify(allocs, null, 2), 'utf8');
+            if (changed) {
+              await fs.writeFile(allocPath, JSON.stringify(allocs, null, 2), 'utf8');
+            }
           }
         }
       } catch (err) {

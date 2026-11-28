@@ -61,8 +61,9 @@ export class SubscriptionsController {
 
   @Get('plans')
   @ApiOperation({ summary: 'Get all active subscription plans for pricing page' })
-  async getActivePlans() {
-    const plans = await this.subscriptionsService.getActivePlans();
+  @ApiQuery({ name: 'email', required: false })
+  async getActivePlans(@Query('email') email?: string) {
+    const plans = await this.subscriptionsService.getActivePlans(email);
     return {
       success: true,
       count: plans.length,
@@ -228,12 +229,40 @@ export class SubscriptionsController {
 
   @Post('admin/requests/:id/approve')
   @ApiOperation({ summary: 'Admin: Approve a shop subscription request' })
-  async approveRequest(@Param('id') id: string) {
-    const approved = await this.subscriptionsService.approveSubscriptionRequest(id);
+  async approveRequest(
+    @Param('id') id: string,
+    @Body() body?: { expiry?: string; leadLimit?: number; plan?: string; tenantUserLimit?: number },
+  ) {
+    const approved = await this.subscriptionsService.approveSubscriptionRequest(id, body);
     return {
       success: true,
       message: `Subscription approved successfully for ${approved.shop || approved.email}`,
       request: approved,
+    };
+  }
+
+  @Patch('admin/requests/:id/user-limit')
+  @ApiOperation({ summary: 'Admin: Update tenant staff user limit for a shop' })
+  async updateTenantUserLimit(
+    @Param('id') id: string,
+    @Body() body: { tenantUserLimit: number },
+  ) {
+    const updated = await this.subscriptionsService.updateTenantUserLimit(id, body?.tenantUserLimit);
+    return {
+      success: true,
+      message: `Tenant user limit updated for ${updated.shop || updated.email}`,
+      request: updated,
+    };
+  }
+
+  @Post('admin/requests/:id/revoke')
+  @ApiOperation({ summary: 'Admin: Revoke a shop subscription request' })
+  async revokeRequest(@Param('id') id: string) {
+    const revoked = await this.subscriptionsService.revokeSubscriptionRequest(id);
+    return {
+      success: true,
+      message: `Subscription revoked successfully for ${revoked.shop || revoked.email}`,
+      request: revoked,
     };
   }
 

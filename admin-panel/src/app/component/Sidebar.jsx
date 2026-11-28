@@ -29,7 +29,7 @@ const NAV = [
         key: "leads", label: "Lead", href: "/customer-leads",
         icon: <><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" /><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></>
     }, {
-        key: "payments", label: "Accounts", href: "/payments",
+        key: "payments", label: "Payment-History", href: "/payments",
         icon: <><rect x="2" y="5" width="20" height="14" rx="2" /><line x1="2" y1="10" x2="22" y2="10" /></>
     },
     {

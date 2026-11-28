@@ -5,6 +5,8 @@ import {
   Get,
   Param,
   Post,
+  Patch,
+  Put,
   Query,
   Req,
   BadRequestException,
@@ -128,12 +130,6 @@ export class BookingsController {
       return this.bookingsService.getShopOwnerLeads(criteria);
     }
 
-    // Safety: If called from mechanic-leads page fallback, do NOT leak unassigned leads
-    const referer = String(req.headers['referer'] || req.headers['origin'] || '');
-    if (referer.includes('mechanic-leads') || (referer.includes('localhost:3001') && !area)) {
-      return [];
-    }
-
     return this.bookingsService.getAllBookings(area);
   }
 
@@ -141,5 +137,41 @@ export class BookingsController {
   @ApiOperation({ summary: 'Get single booking by ID' })
   findOne(@Param('id') id: string) {
     return this.bookingsService.findOne(Number(id));
+  }
+
+  @Patch(':id/status')
+  @ApiOperation({ summary: 'Update status of a customer lead/booking' })
+  async updateStatusPatch(
+    @Param('id') id: string,
+    @Body() body: { status: string },
+  ) {
+    if (!body?.status) {
+      throw new BadRequestException('Status is required');
+    }
+    return this.bookingsService.updateLeadStatus(Number(id), body.status);
+  }
+
+  @Put(':id/status')
+  @ApiOperation({ summary: 'Update status of a customer lead/booking' })
+  async updateStatusPut(
+    @Param('id') id: string,
+    @Body() body: { status: string },
+  ) {
+    if (!body?.status) {
+      throw new BadRequestException('Status is required');
+    }
+    return this.bookingsService.updateLeadStatus(Number(id), body.status);
+  }
+
+  @Post(':id/status')
+  @ApiOperation({ summary: 'Update status of a customer lead/booking' })
+  async updateStatusPost(
+    @Param('id') id: string,
+    @Body() body: { status: string },
+  ) {
+    if (!body?.status) {
+      throw new BadRequestException('Status is required');
+    }
+    return this.bookingsService.updateLeadStatus(Number(id), body.status);
   }
 }

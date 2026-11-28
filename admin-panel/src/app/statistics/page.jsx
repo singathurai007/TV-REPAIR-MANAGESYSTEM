@@ -8,6 +8,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import ThemeSwitcher from '../component/theme-toggle';
 import Sidebar from '@/app/component/Sidebar';
 import MobileTopBar from '@/app/component/MobileTopBar';
+import Pagination from '../component/Pagination';
 
 
 /* ------------------------------------------------------------------ demo data (API) */
@@ -40,12 +41,107 @@ const MOVEMENTS = [
     { id: 'BK-2036', name: 'Cody Fisher', sub: 'Erode', service: 'Sound & HDMI issue', device: 'TCL 50" QLED', progress: 24, date: '18 Nov 2026', status: 'Delayed' },
     { id: 'BK-2035', name: 'Savannah Nguyen', sub: 'Vellore', service: 'Screen replacement', device: 'Samsung 65" QLED', progress: 100, date: '16 Nov 2026', status: 'Completed' },
 ];
-const TABS = ['View all', 'In progress', 'Completed', 'Delayed'];
+const TABS = ['All', 'In progress', 'Completed', 'Delayed'];
 
 /* ------------------------------------------------------------------ helpers */
 const nf = new Intl.NumberFormat('en-IN');
 
+function formatMovement(b) {
+    const d = b.createdAt ? new Date(b.createdAt) : new Date();
+    const dateStr = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const st = (b.status || 'New').trim();
+    const stLower = st.toLowerCase();
+
+    let status = 'In progress';
+    let progress = 50;
+
+    if (stLower === 'completed' || stLower === 'resolved' || stLower === 'lead success') {
+        status = 'Completed';
+        progress = 100;
+    } else if (stLower === 'booked') {
+        status = 'In progress';
+        progress = 75;
+    } else if (stLower === 'contacted') {
+        status = 'In progress';
+        progress = 50;
+    } else if (stLower === 'viewed') {
+        status = 'In progress';
+        progress = 35;
+    } else if (stLower === 'new' || stLower === 'pending' || stLower === 'delayed') {
+        status = 'Delayed';
+        progress = 20;
+    }
+
+    return {
+        id: `BK-${2000 + (b.id || 0)}`,
+        name: b.name || b.fullName || 'Customer',
+        sub: b.area ? `${b.area}` : 'Coimbatore',
+        service: b.serviceType || b.service || 'LED TV Repair',
+        device: b.brand ? `${b.brand} TV` : 'Smart TV',
+        progress,
+        date: b.prefDate || dateStr,
+        status,
+        rawStatus: st,
+    };
+}
+
+function computeFunnelFromBookings(bookings = []) {
+    if (!bookings.length) return FUNNEL;
+
+    const requests = new Array(12).fill(0);
+    const quotes = new Array(12).fill(0);
+    const accepted = new Array(12).fill(0);
+    const completed = new Array(12).fill(0);
+
+    for (const b of bookings) {
+        if (!b.createdAt) continue;
+        const d = new Date(b.createdAt);
+        if (isNaN(d.getTime())) continue;
+        const m = d.getMonth();
+
+        requests[m] += 1;
+
+        const st = (b.status || '').toLowerCase().trim();
+        if (['viewed', 'contacted', 'booked', 'lead success', 'resolved', 'completed'].includes(st)) {
+            quotes[m] += 1;
+        }
+        if (['booked', 'lead success', 'resolved', 'completed'].includes(st)) {
+            accepted[m] += 1;
+        }
+        if (['lead success', 'resolved', 'completed'].includes(st)) {
+            completed[m] += 1;
+        }
+    }
+
+    return {
+        Requests: requests,
+        Quotes: quotes,
+        Accepted: accepted,
+        Completed: completed,
+    };
+}
+
+function computeScoreFromBookings(bookings = []) {
+    if (!bookings.length) {
+        return { score: SCORE, delta: SCORE_DELTA };
+    }
+    const completed = bookings.filter((b) =>
+        ['completed', 'resolved', 'lead success'].includes((b.status || '').toLowerCase())
+    ).length;
+    const inProgress = bookings.filter((b) =>
+        ['booked', 'contacted', 'viewed'].includes((b.status || '').toLowerCase())
+    ).length;
+
+    const rawScore = Math.round(
+        ((completed * 1.0 + inProgress * 0.75 + (bookings.length - completed - inProgress) * 0.4) / bookings.length) * 100
+    );
+    const score = Math.min(98, Math.max(65, rawScore));
+    const delta = score >= 80 ? 2 : 1;
+    return { score, delta };
+}
+
 const niceStep = (v) => {
+    if (!v || v <= 0) return 1;
     const pow = 10 ** Math.floor(Math.log10(v));
     const n = v / pow;
     return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow;
@@ -116,20 +212,21 @@ const MAIN = 'block truncate text-[0.9rem] font-bold text-[var(--text-primary)]'
 const SUB = 'block truncate text-xs text-[var(--text-muted)]';
 
 /* ------------------------------------------------------------------ sections */
-function FunnelChart() {
+function FunnelChart({ funnelData = FUNNEL }) {
     const [stage, setStage] = useState('Requests');
     const [rangeKey, setRangeKey] = useState('year');
     const [hover, setHover] = useState(null);
 
-    const range = RANGES.find((r) => r.key === rangeKey);
+    const range = RANGES.find((r) => r.key === rangeKey) || RANGES[0];
     const labels = MONTHS.slice(range.from);
-    const data = FUNNEL[stage].slice(range.from);
+    const stageData = funnelData[stage] || FUNNEL[stage] || new Array(12).fill(0);
+    const data = stageData.slice(range.from);
     const n = data.length;
 
     const { ticks, top, pts, line, area, peak, total } = useMemo(() => {
-        const max = Math.max(...data);
-        const step = niceStep(max / 4);
-        const topV = Math.ceil(max / step) * step;
+        const maxVal = Math.max(...data, 1);
+        const step = niceStep(maxVal / 4) || 1;
+        const topV = Math.max(step * 4, Math.ceil(maxVal / step) * step);
         const xs = (i) => 2 + (n === 1 ? 48 : (i / (n - 1)) * 96); // %
         const ys = (v) => 4 + (1 - v / topV) * 90; // %
         const p = data.map((v, i) => ({ x: xs(i), y: ys(v), v }));
@@ -140,7 +237,7 @@ function FunnelChart() {
             pts: p,
             line: d,
             area: `${d} L${(p[n - 1].x * 6).toFixed(1)},${(94 * 2.2).toFixed(1)} L${(p[0].x * 6).toFixed(1)},${(94 * 2.2).toFixed(1)} Z`,
-            peak: data.indexOf(max),
+            peak: data.indexOf(Math.max(...data)),
             total: data.reduce((s, v) => s + v, 0),
         };
     }, [data, n]);
@@ -174,9 +271,9 @@ function FunnelChart() {
                 </div>
             </div>
 
-            <div role="tablist" aria-label="Funnel stage" className="mt-4 flex gap-5 border-b border-[var(--border)] max-sm:gap-3 max-sm:overflow-x-auto">
+            <div role="tablist" aria-label="Funnel stage" className="mt-4 flex gap-4 sm:gap-5 border-b border-[var(--border)] overflow-x-auto scrollbar-none pb-0.5">
                 {Object.keys(FUNNEL).map((s) => (
-                    <button key={s} type="button" role="tab" aria-selected={stage === s} className={`${TAB_BASE} ${stage === s ? TAB_ON : TAB_OFF}`} onClick={() => { setStage(s); setHover(null); }}>{s}</button>
+                    <button key={s} type="button" role="tab" aria-selected={stage === s} className={`${TAB_BASE} ${stage === s ? TAB_ON : TAB_OFF} whitespace-nowrap`} onClick={() => { setStage(s); setHover(null); }}>{s}</button>
                 ))}
             </div>
 
@@ -208,8 +305,14 @@ function FunnelChart() {
                         {/* active bar + dot + tooltip */}
                         <div className="pointer-events-none absolute w-2.5 -translate-x-1/2 rounded-full bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent)_35%,transparent),transparent)] transition-[left,top] duration-150" style={{ left: `${pt.x}%`, top: `${pt.y}%`, bottom: 0 }} />
                         <span className="pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--accent)] bg-[var(--bg-card)] shadow transition-[left,top] duration-150" style={{ left: `${pt.x}%`, top: `${pt.y}%` }} />
-                        <div className="pointer-events-none absolute -translate-x-1/2 -translate-y-[135%] whitespace-nowrap rounded-xl border border-[var(--bg-card-border)] bg-[var(--bg-surface-2)] px-3 py-1.5 text-sm font-extrabold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition-[left,top] duration-150"
-                            style={{ left: `clamp(2.2rem, ${pt.x}%, calc(100% - 2.2rem))`, top: `${pt.y}%` }}>
+                        <div
+                            className="pointer-events-none absolute whitespace-nowrap rounded-xl border border-[var(--bg-card-border)] bg-[var(--bg-surface-2)] px-2.5 py-1 text-xs sm:text-sm font-extrabold text-[var(--text-primary)] shadow-[var(--shadow-card)] transition-[left,top] duration-150 z-20"
+                            style={{
+                                left: `clamp(2.5rem, ${pt.x}%, calc(100% - 2.5rem))`,
+                                top: pt.y < 25 ? `${pt.y + 12}%` : `${pt.y}%`,
+                                transform: pt.y < 25 ? 'translate(-50%, 0)' : 'translate(-50%, -135%)',
+                            }}
+                        >
                             {nf.format(pt.v)}
                             <small className="ml-1.5 font-semibold text-[var(--text-muted)]">{labels[active]}</small>
                         </div>
@@ -218,7 +321,17 @@ function FunnelChart() {
                     {/* x axis */}
                     <div className="relative mt-2 h-5 text-xs text-[var(--text-muted)] max-sm:text-[0.65rem]" aria-hidden="true">
                         {pts.map((q, i) => (
-                            <span key={labels[i]} className={`absolute -translate-x-1/2 ${n > 6 && i % 2 === 1 ? 'max-sm:hidden' : ''} ${i === active ? 'font-bold text-[var(--text-primary)]' : ''}`} style={{ left: `${q.x}%` }}>{labels[i]}</span>
+                            <span
+                                key={labels[i]}
+                                className={`absolute -translate-x-1/2 transition-colors ${
+                                    n > 6 && i % 2 === 1 ? 'max-md:hidden' : ''
+                                } ${
+                                    n > 6 && i % 3 !== 0 ? 'max-[450px]:hidden' : ''
+                                } ${i === active ? 'font-bold text-[var(--text-primary)]' : ''}`}
+                                style={{ left: `${q.x}%` }}
+                            >
+                                {labels[i]}
+                            </span>
                         ))}
                     </div>
                 </div>
@@ -227,17 +340,19 @@ function FunnelChart() {
     );
 }
 
-function Gauge() {
-    const shown = useCountUp(SCORE);
+function Gauge({ score = SCORE, delta = SCORE_DELTA }) {
+    const shown = useCountUp(score);
     return (
-        <section className="um-card as-in flex min-w-0 flex-col p-5 max-sm:p-4" style={{ '--d': '210ms' }}>
-            <div className="flex items-center justify-between">
+        <section className="um-card as-in flex min-w-0 flex-col p-5 max-sm:p-4 justify-between" style={{ '--d': '210ms' }}>
+            <div className="flex items-center justify-between gap-2">
                 <h2 className="m-0 text-xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Platform Performance</h2>
-                <span className="text-[var(--text-muted)]" title="Score based on completion rate, response time and ratings"><Icon size={20}>{ICONS.info}</Icon></span>
+                <span className="text-[var(--text-muted)] shrink-0" title="Score based on completion rate, response time and ratings">
+                    <Icon size={20}>{ICONS.info}</Icon>
+                </span>
             </div>
 
-            <div className="relative mx-auto mt-6 w-full max-w-[22rem]">
-                <svg viewBox="0 0 300 160" className="block w-full overflow-visible" role="img" aria-label={`Score ${SCORE} of 100`}>
+            <div className="relative mx-auto my-auto w-full max-w-[17rem] sm:max-w-[19rem] lg:max-w-[21rem] pt-4 pb-2">
+                <svg viewBox="0 0 300 160" className="block w-full overflow-visible" role="img" aria-label={`Score ${score} of 100`}>
                     <defs>
                         <linearGradient id="st-arc" x1="0" y1="0" x2="1" y2="0">
                             <stop offset="0%" stopColor="#fb0d0d" />
@@ -245,23 +360,25 @@ function Gauge() {
                         </linearGradient>
                     </defs>
                     <path d="M 22 150 A 128 128 0 0 1 278 150" pathLength="100" fill="none" stroke="var(--bg-surface-2)" strokeWidth="26" strokeLinecap="round" />
-                    <path d="M 22 150 A 128 128 0 0 1 278 150" pathLength="100" fill="none" stroke="url(#st-arc)" strokeWidth="26" strokeLinecap="round" strokeDasharray={`${SCORE} 100`} className="st-arc" />
+                    <path d="M 22 150 A 128 128 0 0 1 278 150" pathLength="100" fill="none" stroke="url(#st-arc)" strokeWidth="26" strokeLinecap="round" strokeDasharray={`${score} 100`} className="st-arc" />
                 </svg>
                 <div className="absolute inset-x-0 bottom-1 flex flex-col items-center">
                     <div className="flex items-start gap-1.5">
-                        <strong className="text-[4.25rem] font-extrabold leading-none tracking-[-0.04em] text-[var(--text-primary)] max-sm:text-6xl">{shown}</strong>
-                        <span className="mt-2 inline-flex items-center gap-0.5 rounded-md bg-[color-mix(in_srgb,#16a34a_15%,transparent)] px-1.5 py-0.5 text-xs font-bold text-[#16a34a]"><Icon size={12}>{ICONS.up}</Icon>{SCORE_DELTA}</span>
+                        <strong className="text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-none tracking-[-0.04em] text-[var(--text-primary)]">{shown}</strong>
+                        <span className="mt-1 inline-flex items-center gap-0.5 rounded-md bg-[color-mix(in_srgb,#16a34a_15%,transparent)] px-1.5 py-0.5 text-xs font-bold text-[#16a34a]">
+                            <Icon size={12}>{ICONS.up}</Icon>{delta}
+                        </span>
                     </div>
-                    <span className="mt-1 text-[0.8rem] text-[var(--text-muted)]">of 100 Points</span>
+                    <span className="mt-1 text-xs text-[var(--text-muted)] font-medium">of 100 Points</span>
                 </div>
             </div>
 
-            <div className="mt-auto pt-6">
+            <div className="pt-4 border-t border-[var(--border)] mt-4">
                 <p className="m-0 flex items-center gap-2 text-[0.95rem] font-bold text-[var(--text-primary)]">
-                    Your platform is doing great!
-                    <span className="text-[var(--accent)]"><Icon size={20}>{ICONS.spark}</Icon></span>
+                    <span>Your platform is doing great!</span>
+                    <span className="text-[var(--accent)] shrink-0"><Icon size={20}>{ICONS.spark}</Icon></span>
                 </p>
-                <p className="m-0 mt-1.5 text-[0.8rem] leading-relaxed text-[var(--text-muted)]">
+                <p className="m-0 mt-1.5 text-xs sm:text-[0.8rem] leading-relaxed text-[var(--text-muted)]">
                     Mechanics are completing jobs faster than the monthly average, and customer ratings stay above target in most service areas.
                 </p>
             </div>
@@ -269,16 +386,34 @@ function Gauge() {
     );
 }
 
-function Movements() {
-    const [tab, setTab] = useState('View all');
-    const rows = MOVEMENTS.filter((m) => tab === 'View all' || m.status === tab);
+function Movements({ movements = MOVEMENTS }) {
+    const [tab, setTab] = useState('All');
+    const [page, setPage] = useState(1);
+    const PAGE_SIZE = 5;
+
+    const rows = useMemo(() => {
+        return movements.filter((m) => {
+            if (tab === 'All' || tab === 'all') return true;
+            return m.status === tab;
+        });
+    }, [movements, tab]);
+
+    const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+    const safePage = Math.min(page, totalPages);
+    const pagedRows = rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+    const handleTabChange = (t) => {
+        setTab(t);
+        setPage(1);
+    };
+
     return (
         <section className="um-card as-in min-w-0 p-5 max-sm:p-4" style={{ '--d': '280ms' }}>
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
                 <h2 className="m-0 text-xl font-extrabold tracking-[-0.02em] text-[var(--text-primary)]">Customer Movements</h2>
                 <div role="tablist" aria-label="Filter movements" className="flex gap-5 border-b border-[var(--border)] max-sm:w-full max-sm:gap-4 max-sm:overflow-x-auto">
                     {TABS.map((t) => (
-                        <button key={t} type="button" role="tab" aria-selected={tab === t} className={`${TAB_BASE} ${tab === t ? TAB_ON : TAB_OFF}`} onClick={() => setTab(t)}>{t}</button>
+                        <button key={t} type="button" role="tab" aria-selected={tab === t} className={`${TAB_BASE} ${tab === t ? TAB_ON : TAB_OFF}`} onClick={() => handleTabChange(t)}>{t}</button>
                     ))}
                 </div>
             </div>
@@ -291,7 +426,7 @@ function Movements() {
                 {rows.length === 0 && <p className="as-empty">Nothing here yet.</p>}
 
                 <div className="max-[1000px]:grid max-[1000px]:gap-3">
-                    {rows.map((m, i) => (
+                    {pagedRows.map((m, i) => (
                         <div key={m.id} className={ROW} role="row" style={{ animationDelay: `${i * 70 + 350}ms` }}>
                             <div className={`${AREA.cust} flex min-w-0 items-center gap-3`}>
                                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${AVATAR_TONES[i % 6]}`}>{m.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>
@@ -305,10 +440,20 @@ function Movements() {
                                 <span className="w-10 shrink-0 text-right text-xs font-bold text-[var(--text-secondary)]">{m.progress}%</span>
                             </div>
                             <div className={AREA.date}><strong className={`${MAIN} text-[0.85rem]`}>{m.date}</strong></div>
-                            <div className={AREA.status}><i className={STATUS[m.status]}>{m.status}</i></div>
+                            <div className={AREA.status}><i className={STATUS[m.status] || STATUS['In progress']}>{m.status}</i></div>
                         </div>
                     ))}
                 </div>
+
+                {/* Pagination Footer */}
+                <Pagination
+                    currentPage={safePage}
+                    totalPages={totalPages}
+                    totalItems={rows.length}
+                    pageSize={PAGE_SIZE}
+                    itemName="movements"
+                    onPageChange={(p) => setPage(p)}
+                />
             </div>
         </section>
     );
@@ -316,6 +461,41 @@ function Movements() {
 
 /* ------------------------------------------------------------------ page */
 export default function StatisticsPage() {
+    const [bookings, setBookings] = useState([]);
+
+    useEffect(() => {
+        let isMounted = true;
+        const loadData = async () => {
+            try {
+                const res = await fetch('http://localhost:3000/bookings', { cache: 'no-store' });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (isMounted && Array.isArray(data)) {
+                        setBookings(data);
+                    }
+                }
+            } catch (err) {
+                console.error('Failed to load statistics bookings:', err);
+            }
+        };
+
+        loadData();
+        window.addEventListener('focus', loadData);
+        const interval = setInterval(loadData, 10000);
+        return () => {
+            isMounted = false;
+            window.removeEventListener('focus', loadData);
+            clearInterval(interval);
+        };
+    }, []);
+
+    const funnelData = useMemo(() => computeFunnelFromBookings(bookings), [bookings]);
+    const movements = useMemo(() => {
+        if (!bookings.length) return MOVEMENTS;
+        return bookings.map(formatMovement);
+    }, [bookings]);
+    const scoreData = useMemo(() => computeScoreFromBookings(bookings), [bookings]);
+
     const d = (n) => ({ '--d': `${n * 70}ms` });
     return (
         <div className="um-layout">
@@ -338,20 +518,18 @@ export default function StatisticsPage() {
                             <div className="as-top-right">
                                 <div className="as-user">
                                     <span className="as-avatar">AD</span>
-                                    <div><strong>Admin</strong><small>Super Admin</small></div>
-                                    <Icon size={15}>{ICONS.chev}</Icon>
                                 </div>
                             </div>
                         </div>
                     </header>
 
                     {/* funnel chart + gauge */}
-                    <div className="grid items-stretch gap-5 min-[1100px]:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-                        <FunnelChart />
-                        <Gauge />
+                    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] items-stretch gap-5">
+                        <FunnelChart funnelData={funnelData} />
+                        <Gauge score={scoreData.score} delta={scoreData.delta} />
                     </div>
 
-                    <Movements />
+                    <Movements movements={movements} />
                 </div>
             </main>
 

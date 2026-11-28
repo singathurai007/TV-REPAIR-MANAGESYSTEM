@@ -139,6 +139,7 @@ html,
 body {
   min-height: 100%;
   margin: 0;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -3877,14 +3878,37 @@ body {
   }
 
   /* ---------- plans table ---------- */
+  .as-table-wrap {
+    @apply w-full overflow-x-auto;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(239, 68, 68, 0.35) transparent;
+  }
+
+  .as-table-wrap::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .as-table-wrap::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .as-table-wrap::-webkit-scrollbar-thumb {
+    background: rgba(239, 68, 68, 0.35);
+    border-radius: 9999px;
+  }
+
+  .as-table-wrap::-webkit-scrollbar-thumb:hover {
+    background: #ef4444;
+  }
+
   .as-table {
-    @apply flex flex-col overflow-hidden rounded-[0.9rem] w-full;
+    @apply flex flex-col rounded-[0.9rem] w-full;
     border: 1px solid var(--border);
   }
 
   .as-tr {
     @apply grid items-center gap-x-4 px-4 py-4;
-    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 2.4fr) minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 2.3fr) minmax(0, 0.9fr) minmax(130px, 1.2fr);
   }
 
   .as-th {
@@ -3995,7 +4019,65 @@ body {
   }
 
   .as-actions {
-    @apply flex items-center gap-x-1.5;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+    width: 100% !important;
+    margin-left: auto !important;
+    justify-self: end !important;
+  }
+
+  .as-action-btn {
+    display: inline-flex !important;
+    height: 36px !important;
+    width: 36px !important;
+    flex-shrink: 0 !important;
+    cursor: pointer !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 10px !important;
+    border: 1px solid var(--border) !important;
+    background: var(--bg-card) !important;
+    color: var(--text-secondary) !important;
+    transition: all 0.2s ease !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08) !important;
+  }
+
+  .as-action-btn:hover {
+    color: var(--text-primary) !important;
+    background: var(--bg-surface-2) !important;
+    border-color: rgba(255, 255, 255, 0.25) !important;
+    transform: translateY(-1px) !important;
+  }
+
+  .as-action-btn:active {
+    transform: scale(0.95) !important;
+  }
+
+  .as-action-btn[data-action='edit']:hover {
+    color: #ef4444 !important;
+    border-color: rgba(239, 68, 68, 0.45) !important;
+    background: rgba(239, 68, 68, 0.12) !important;
+  }
+
+  .as-action-btn[data-action='view']:hover {
+    color: #3b82f6 !important;
+    border-color: rgba(59, 130, 246, 0.45) !important;
+    background: rgba(59, 130, 246, 0.12) !important;
+  }
+
+  .as-action-btn[data-action='more']:hover,
+  .as-action-btn[data-action='more'][aria-expanded='true'] {
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.3) !important;
+    background: var(--bg-surface-2) !important;
+  }
+
+  .as-action-btn[data-action='delete']:hover {
+    color: #ef4444 !important;
+    border-color: rgba(239, 68, 68, 0.45) !important;
+    background: rgba(239, 68, 68, 0.12) !important;
   }
 
   .as-btn {
@@ -4020,7 +4102,11 @@ body {
   }
 
   .as-more {
-    @apply relative ml-auto mr-1;
+    position: relative !important;
+    flex-shrink: 0 !important;
+    margin: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
   }
 
   .as-dots {
@@ -4033,11 +4119,31 @@ body {
   }
 
   .as-menu {
-    @apply absolute right-0 top-[calc(100%+0.25rem)] z-20 min-w-36 rounded-xl p-1.5;
+    @apply absolute right-0 top-[calc(100%+0.35rem)] z-30 min-w-36 rounded-xl p-1.5;
     background: var(--bg-card);
     border: 1px solid var(--border);
-    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.28);
     animation: as-down 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  #as-shops {
+    scroll-margin-top: 2rem;
+  }
+
+  @keyframes as-target-glow {
+    0% {
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+    }
+    50% {
+      box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+    }
+  }
+
+  .as-target-highlight {
+    animation: as-target-glow 1.2s ease-out;
   }
 
   .as-menu button {
@@ -4063,7 +4169,7 @@ body {
 
   /* ---------- shops + activity ---------- */
   .as-duo {
-    @apply grid grid-cols-2 gap-5 ;
+    @apply grid grid-cols-2 gap-5;
   }
 
   .as-mini {
@@ -4108,6 +4214,7 @@ body {
     background: #16a34a;
     transition: background 0.2s;
   }
+
   .as-btn-approve:hover {
     background: #15803d;
   }
@@ -4415,7 +4522,7 @@ body {
     .as-more button {
       position: absolute;
       bottom: 280px;
-      right:3px;
+      right: 3px;
     }
 
     /* .as-actions {}

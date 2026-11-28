@@ -1,0 +1,98 @@
+{
+  "default": [
+    {
+      "name": "Contacted",
+      "rank": 1
+    },
+    {
+      "name": "Booked",
+      "rank": 2
+    },
+    {
+      "name": "Lead Success",
+      "rank": 3
+    }
+  ],
+  "test.shop@gmail.com": [
+    {
+      "name": "Contacted",
+      "rank": 1
+    },
+    {
+      "name": "Booked",
+      "rank": 2
+    },
+    {
+      "name": "Lead Success",
+      "rank": 3
+    }
+  ],
+  "suresh.tvrepair@gmail.com": [
+    {
+      "name": "Contacted",
+      "rank": 1
+    },
+    {
+      "name": "Booked",
+      "rank": 2
+    },
+    {
+      "name": "Lead Success",
+      "rank": 3
+    }
+  ],
+  "chellamuthumalarvizhi@gmail.com": [
+    {
+      "name": "pending",
+      "rank": 1
+    },
+    {
+      "name": "Contacted",
+      "rank": 2
+    },
+    {
+      "name": "Booked",
+      "rank": 3
+    },
+    {
+      "name": "Lead Success",
+      "rank": 4
+    }
+  ],
+  "cmsingathurai@gmail.com": [
+    {
+      "name": "Contacted",
+      "rank": 1
+    },
+    {
+      "name": "Booked",
+      "rank": 2
+    },
+    {
+      "name": "Lead Success",
+      "rank": 3
+    },
+    {
+      "name": "pending",
+      "rank": 4
+    }
+  ],
+  "singathuraic@gmail.com": [
+    {
+      "name": "Contacted",
+      "rank": 1
+    },
+    {
+      "name": "Booked",
+      "rank": 2
+    },
+    {
+      "name": "Lead Success",
+      "rank": 3
+    },
+    {
+      "name": "pending",
+      "rank": 4
+    }
+  ]
+}

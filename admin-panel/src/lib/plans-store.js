@@ -33,6 +33,7 @@ function clean(input) {
   if ('buttonText' in input) out.buttonText = String(input.buttonText).trim().slice(0, 30);
   if ('price' in input) out.price = Math.max(0, Number(input.price) || 0);
   if ('leads' in input) out.leads = String(input.leads).trim().slice(0, 20) || '0';
+  if ('leadLimit' in input) out.leadLimit = Number(input.leadLimit) >= 0 ? Number(input.leadLimit) : 0;
   if ('unit' in input) out.unit = String(input.unit).trim().slice(0, 20);
   if ('features' in input) out.features = (Array.isArray(input.features) ? input.features : []).map((f) => String(f).trim()).filter(Boolean).slice(0, 20);
   if ('active' in input) out.active = Boolean(input.active);

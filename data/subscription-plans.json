@@ -1,0 +1,76 @@
+[
+  {
+    "id": "free",
+    "name": "Free",
+    "monthlyPrice": "₹0",
+    "yearlyPrice": "₹0",
+    "leadLimit": 3,
+    "subtext": "Forever free for individuals",
+    "buttonText": "Get started",
+    "popular": false,
+    "active": true,
+    "features": [
+      "3 Exclusive Customer Leads",
+      "Standard Dashboard"
+    ],
+    "originalPrice": ""
+  },
+  {
+    "id": "basic",
+    "name": "Basic",
+    "monthlyPrice": "₹800",
+    "yearlyPrice": "₹6.99",
+    "leadLimit": 5,
+    "subtext": "one-time payment + Local taxes",
+    "buttonText": "Buy now",
+    "popular": false,
+    "active": true,
+    "features": [
+      "5 Exclusive Customer Leads",
+      "Income Tracking",
+      "Expense Tracking",
+      "Event Categorization"
+    ],
+    "originalPrice": ""
+  },
+  {
+    "id": "starter",
+    "name": "Starter",
+    "monthlyPrice": "₹21.99",
+    "yearlyPrice": "₹16.99",
+    "leadLimit": 7,
+    "subtext": "one-time payment + Local taxes",
+    "buttonText": "Buy now",
+    "popular": false,
+    "active": true,
+    "features": [
+      "7 Exclusive Customer Leads",
+      "Income Tracking",
+      "Expense Tracking",
+      "Warranty Tracking",
+      "Subscription Tracking",
+      "Event Categorization"
+    ]
+  },
+  {
+    "id": "pro",
+    "name": "Pro",
+    "originalPrice": "₹46.99",
+    "monthlyPrice": "₹34.99",
+    "yearlyPrice": "₹26.99",
+    "leadLimit": 9,
+    "subtext": "one-time payment + Local taxes",
+    "buttonText": "Buy now",
+    "popular": false,
+    "active": true,
+    "features": [
+      "9 Exclusive Customer Leads",
+      "Smart AI Assistant",
+      "Income Tracking",
+      "Expense Tracking",
+      "Warranty Tracking",
+      "Subscription Tracking",
+      "Event Categorization"
+    ]
+  }
+]

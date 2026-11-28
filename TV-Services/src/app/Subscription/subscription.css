@@ -74,6 +74,7 @@
     opacity: 0;
     transform: translateY(-26px) scale(0.98);
   }
+
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
@@ -118,6 +119,7 @@
 }
 
 .sub-card {
+  position: relative;
   background: var(--bg-card);
   border-radius: 16px;
   border: 1px solid var(--bg-card-border);
@@ -140,11 +142,10 @@
 .sub-card.is-popular {
   border: 2px solid var(--accent);
   background: linear-gradient(180deg, var(--accent-light) 0%, var(--bg-card) 40%);
-  transform: translateY(-4px);
 }
 
 .sub-card.is-popular:hover {
-  transform: translateY(-8px);
+  transform: translateY(-6px);
 }
 
 .popular-banner {
@@ -152,13 +153,20 @@
   color: #ffffff;
   text-align: center;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 800;
   padding: 5px 0;
   letter-spacing: 0.08em;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+  z-index: 2;
 }
 
 .card-inner {
-  padding: 20px 18px;
+  padding: 28px 18px 20px 18px;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -204,45 +212,42 @@
   color: var(--text-muted);
 }
 
-/* Base CTA Button */
-.plan-cta {
+/* Base CTA Button - All buttons RED as requested */
+.plan-cta,
+.cta-free,
+.cta-basic,
+.cta-starter,
+.cta-pro,
+.cta-see-leads {
   width: 100%;
   padding: 10px 14px;
   border-radius: 8px;
   border: none;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700 !important;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   margin-bottom: 18px;
   transition: all 0.25s ease;
+  background: #dc2626 !important;
+  background-color: #dc2626 !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.45) !important;
 }
 
-.cta-free,
-.cta-basic,
-.cta-starter {
-  background: var(--text-primary);
-  color: var(--bg-page);
-}
-
+.plan-cta:hover,
 .cta-free:hover,
 .cta-basic:hover,
-.cta-starter:hover {
-  background: var(--accent);
-  color: #ffffff;
-  box-shadow: 0 4px 12px var(--accent-ring);
-}
-
-.cta-pro {
-  background: var(--accent);
-  color: #ffffff;
-  box-shadow: 0 4px 14px var(--accent-ring);
-}
-
-.cta-pro:hover {
-  background: var(--accent-hover);
+.cta-starter:hover,
+.cta-pro:hover,
+.cta-see-leads:hover {
+  background: #b91c1c !important;
+  background-color: #b91c1c !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.6) !important;
+  transform: translateY(-1px);
 }
 
 /* Feature List */
@@ -305,7 +310,7 @@
 }
 
 /* Checkout & Success Cards styling */
-.checkout-card, 
+.checkout-card,
 .success-card {
   background: var(--bg-card);
   border: 1px solid var(--bg-card-border);
@@ -379,7 +384,7 @@
   margin: 0;
 }
 
-.pay-now-btn, 
+.pay-now-btn,
 .return-home-btn {
   width: 100%;
   background: var(--accent);
@@ -496,6 +501,7 @@
   .sub-grid {
     grid-template-columns: 1fr;
   }
+
   .sub-viewport {
     padding-top: 90px;
   }
@@ -565,8 +571,17 @@
 }
 
 @keyframes pulse-glow {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.85; transform: scale(0.98); }
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.85;
+    transform: scale(0.98);
+  }
 }
 
 .request-pending-text {

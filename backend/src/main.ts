@@ -56,4 +56,12 @@ async function bootstrap() {
   console.log('Swagger UI: http://localhost:3000/api');
 }
 
+process.on('unhandledRejection', (reason, promise) => {
+  console.error('Unhandled Rejection at:', promise, 'reason:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('Uncaught Exception:', err);
+});
+
 bootstrap();

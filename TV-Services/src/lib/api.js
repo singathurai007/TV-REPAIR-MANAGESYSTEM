@@ -40,6 +40,14 @@ export function clearAuthSession() {
   localStorage.removeItem('accessToken');
   sessionStorage.removeItem('auth_user_email');
   localStorage.removeItem('auth_user_email');
+  sessionStorage.removeItem('auth_user_role');
+  localStorage.removeItem('auth_user_role');
+  sessionStorage.removeItem('auth_parent_shop');
+  localStorage.removeItem('auth_parent_shop');
+  sessionStorage.removeItem('auth_staff_name');
+  localStorage.removeItem('auth_staff_name');
+  sessionStorage.removeItem('mechanic_plan');
+  localStorage.removeItem('mechanic_plan');
 }
 
 export async function request(path, options = {}) {
@@ -175,4 +183,70 @@ export async function saveShopProfile(profile) {
     body: JSON.stringify(body),
   });
 }
+
+// Subscription Status Check
+export async function checkActiveSubscription(fallbackEmail) {
+  const email = fallbackEmail || getAuthUserEmail();
+  if (!email) return { isActive: false, plan: null };
+
+  const cleanEmail = email.trim();
+
+  // 1. Check direct subscription request status (requests.json)
+  try {
+    const res = await fetch(`${API_BASE}/subscriptions/my-request?email=${encodeURIComponent(cleanEmail)}`, {
+      cache: 'no-store',
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.request?.status === 'Active') {
+        const planId = (data.request.plan || 'basic').toLowerCase();
+        const limit = planId === 'basic' ? 5 : planId === 'starter' ? 7 : planId === 'pro' ? 9 : 3;
+        return {
+          isActive: true,
+          plan: {
+            id: planId,
+            name: data.request.plan || 'Basic',
+            limit,
+          },
+        };
+      }
+    }
+  } catch {
+    // fallback to status check
+  }
+
+  // 2. Check prisma db subscription status (/subscriptions/my-status)
+  try {
+    const res = await fetch(`${API_BASE}/subscriptions/my-status?email=${encodeURIComponent(cleanEmail)}`, {
+      cache: 'no-store',
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.hasActiveSubscription) {
+        const planName = data?.subscription?.planName || 'Basic';
+        const planId = planName.toLowerCase().includes('starter')
+          ? 'starter'
+          : planName.toLowerCase().includes('pro')
+          ? 'pro'
+          : 'basic';
+        const limit =
+          data?.subscription?.leadLimit ||
+          (planId === 'starter' ? 7 : planId === 'pro' ? 9 : 5);
+        return {
+          isActive: true,
+          plan: {
+            id: planId,
+            name: planName,
+            limit,
+          },
+        };
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return { isActive: false, plan: null };
+}
+
 

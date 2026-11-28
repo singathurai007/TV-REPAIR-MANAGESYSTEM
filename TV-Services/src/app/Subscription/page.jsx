@@ -13,6 +13,7 @@ const DEFAULT_PLANS = [
     name: "Free",
     monthlyPrice: "₹0",
     yearlyPrice: "₹0",
+    leadLimit: 3,
     subtext: "Forever free for individuals",
     buttonText: "Get started",
     popular: false,
@@ -27,6 +28,7 @@ const DEFAULT_PLANS = [
     name: "Basic",
     monthlyPrice: "₹900",
     yearlyPrice: "₹6.99",
+    leadLimit: 5,
     subtext: "one-time payment + Local taxes",
     buttonText: "Buy now",
     popular: false,
@@ -39,30 +41,11 @@ const DEFAULT_PLANS = [
     ],
   },
   {
-    id: "pro",
-    name: "Pro",
-    originalPrice: "₹46.99",
-    monthlyPrice: "₹34.99",
-    yearlyPrice: "₹26.99",
-    subtext: "one-time payment + Local taxes",
-    buttonText: "Buy now",
-    popular: true,
-    active: true,
-    features: [
-      "9 Exclusive Customer Leads",
-      "Smart AI Assistant",
-      "Income Tracking",
-      "Expense Tracking",
-      "Warranty Tracking",
-      "Subscription Tracking",
-      "Event Categorization",
-    ],
-  },
-  {
     id: "starter",
     name: "Starter",
     monthlyPrice: "₹21.99",
     yearlyPrice: "₹16.99",
+    leadLimit: 7,
     subtext: "one-time payment + Local taxes",
     buttonText: "Buy now",
     popular: false,
@@ -75,21 +58,54 @@ const DEFAULT_PLANS = [
       "Subscription Tracking",
       "Event Categorization",
     ],
+  },
+  {
+    id: "pro",
+    name: "Pro",
+    originalPrice: "₹46.99",
+    monthlyPrice: "₹34.99",
+    yearlyPrice: "₹26.99",
+    leadLimit: 9,
+    subtext: "one-time payment + Local taxes",
+    buttonText: "Buy now",
+    popular: false,
+    active: true,
+    features: [
+      "9 Exclusive Customer Leads",
+      "Smart AI Assistant",
+      "Income Tracking",
+      "Expense Tracking",
+      "Warranty Tracking",
+      "Subscription Tracking",
+      "Event Categorization",
+    ],
   }
 ];
 
+const PLAN_ORDER = ["free", "basic", "starter", "pro"];
+
 export default function SubscriptionPage() {
   const router = useRouter();
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const role = sessionStorage.getItem("auth_user_role") || localStorage.getItem("auth_user_role");
+      if (role === "employee") {
+        router.replace("/mechanic-leads");
+      }
+    }
+  }, [router]);
+
   const [plans, setPlans] = useState(DEFAULT_PLANS);
-  const [billing, setBilling] = useState("yearly");
+  const [billing, setBilling] = useState("monthly");
   const [step, setStep] = useState("plans"); // 'plans' | 'request' | 'success'
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [existingRequest, setExistingRequest] = useState(null);
-  const [shopDetails, setShopDetails] = useState(() => ({
+  const [shopDetails, setShopDetails] = useState({
     shopName: "",
     ownerName: "",
-    email: typeof window !== "undefined" ? (getAuthUserEmail() || "") : "",
-  }));
+    email: "",
+  });
   const [isSendingRequest, setIsSendingRequest] = useState(false);
   const [requestStatus, setRequestStatus] = useState("idle"); // 'idle' | 'pending' | 'approved'
 
@@ -157,13 +173,23 @@ export default function SubscriptionPage() {
   // Fetch real-time dynamic plans configured by Admin
   useEffect(() => {
     let isMounted = true;
+    const email = shopDetails.email || (typeof window !== "undefined" ? getAuthUserEmail() : "") || "";
+
     async function loadDynamicPlans() {
       try {
-        const res = await fetch("http://localhost:3000/subscriptions/plans", { cache: "no-store" });
+        const url = email
+          ? `http://localhost:3000/subscriptions/plans?email=${encodeURIComponent(email.trim())}`
+          : "http://localhost:3000/subscriptions/plans";
+        const res = await fetch(url, { cache: "no-store" });
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data?.plans) && data.plans.length > 0 && isMounted) {
-            setPlans(data.plans);
+            const sortedPlans = [...data.plans].sort((a, b) => {
+              const idxA = PLAN_ORDER.indexOf((a.id || "").toLowerCase());
+              const idxB = PLAN_ORDER.indexOf((b.id || "").toLowerCase());
+              return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+            });
+            setPlans(sortedPlans);
           }
         }
       } catch (err) {
@@ -172,7 +198,7 @@ export default function SubscriptionPage() {
     }
     loadDynamicPlans();
     return () => { isMounted = false; };
-  }, []);
+  }, [shopDetails.email]);
 
   // Poll for Admin approval when request is pending
   useEffect(() => {
@@ -187,14 +213,18 @@ export default function SubscriptionPage() {
             clearInterval(interval);
             setRequestStatus("approved");
 
-            // Plan limits: Free 3, Basic 5, Starter 7, Pro 9
+            // Plan limits directly from backend admin approved request
             const planId = (data.request.plan || selectedPlan?.id || "free").toLowerCase();
-            const limit = planId === "basic" ? 5 : planId === "starter" ? 7 : planId === "pro" ? 9 : 3;
+            const limit = data.request.leadLimit !== undefined && data.request.leadLimit !== null
+              ? Number(data.request.leadLimit)
+              : (planId === "basic" ? 5 : planId === "starter" ? 7 : planId === "pro" ? 9 : 3);
 
+            setExistingRequest(data.request);
             setMyPlan({
               id: planId,
-              name: selectedPlan?.name || "Free",
+              name: selectedPlan?.name || data.request.plan || "Free",
               limit,
+              expiry: data.request.expiry || "1 Year",
             });
             setStep("success");
           }
@@ -207,7 +237,39 @@ export default function SubscriptionPage() {
     return () => clearInterval(interval);
   }, [requestStatus, shopDetails.email, selectedPlan]);
 
+  const isExpired = Boolean(
+    existingRequest?.status === "Expired" ||
+    (() => {
+      const exp = existingRequest?.expiry;
+      if (!exp || exp === "-" || exp.toLowerCase() === "forever") return false;
+      const d = new Date(exp);
+      if (isNaN(d.getTime())) return false;
+      if (!exp.includes(":")) {
+        d.setHours(23, 59, 59, 999);
+      }
+      // eslint-disable-next-line react-hooks/purity
+      return Date.now() > d.getTime();
+    })()
+  );
+
   const handleSelectPlan = (plan) => {
+    const activePlanId = existingRequest?.status === "Active" && !isExpired ? (existingRequest.plan || "").toLowerCase() : null;
+    const isCurrentActive = !isExpired && (plan.id || "").toLowerCase() === activePlanId;
+    const activePlanIndex = activePlanId ? PLAN_ORDER.indexOf(activePlanId) : -1;
+    const planIndex = PLAN_ORDER.indexOf((plan.id || "").toLowerCase());
+
+    // Do not allow selecting lower/before plans when current plan is active
+    if (activePlanIndex !== -1 && planIndex !== -1 && planIndex < activePlanIndex) {
+      return;
+    }
+
+    // If this is the current active, non-expired plan, directly open mechanic leads ("See Leads")!
+    if (isCurrentActive) {
+      router.push("/mechanic-leads");
+      return;
+    }
+
+    // Otherwise (new subscription or renewing or switching plan), open request modal
     setSelectedPlan(plan);
     setRequestStatus("idle");
     setStep("request");
@@ -274,73 +336,135 @@ export default function SubscriptionPage() {
         {/* STEP 1: PLANS VIEW */}
         {step === "plans" && (
           <div className="step-wrapper animate-down" style={{ "--delay": "60ms" }} key="plans">
-            <header className="sub-header">
+            <header className="sub-header" style={{ marginBottom: "35px" }}>
               <h1 className="sub-title">Flexible pricing plans for you</h1>
+              {isExpired && (
+                <div style={{
+                  marginTop: "12px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  padding: "8px 16px",
+                  borderRadius: "10px",
+                  background: "rgba(239, 68, 68, 0.1)",
+                  border: "1px solid rgba(239, 68, 68, 0.35)",
+                  color: "#ef4444",
+                  fontSize: "13px",
+                  fontWeight: 700
+                }}>
+                  <span>⚠️</span>
+                  <span>Your subscription has expired. All plans are unlocked — choose any plan to renew or continue.</span>
+                </div>
+              )}
             </header>
 
-            <div className="sub-bottom-bar">
-              <div className="sub-toggle-pill">
-                <button
-                  type="button"
-                  className={`toggle-option ${billing === "monthly" ? "active" : ""}`}
-                  onClick={() => setBilling("monthly")}
-                >
-                  Monthly
-                </button>
-                <button
-                  type="button"
-                  className={`toggle-option ${billing === "yearly" ? "active" : ""}`}
-                  onClick={() => setBilling("yearly")}
-                >
-                  Yearly
-                </button>
-              </div>
-            </div>
-
             <div className="sub-grid">
-              {plans.map((plan, index) => (
-                <div
-                  key={plan.id}
-                  className={`sub-card ${plan.popular ? "is-popular" : ""} card-${plan.id}`}
-                  style={{ "--card-delay": `${(index + 1) * 80}ms` }}
-                >
-                  {plan.popular && (
-                    <div className="popular-banner">🔥 MOST POPULAR</div>
-                  )}
+              {plans.map((plan, index) => {
+                const planIndex = PLAN_ORDER.indexOf((plan.id || "").toLowerCase());
+                const activePlanId = existingRequest?.status === "Active" ? (existingRequest.plan || "").toLowerCase() : null;
+                const activePlanIndex = activePlanId ? PLAN_ORDER.indexOf(activePlanId) : -1;
+                const isCurrentActive = Boolean(plan.isCurrent) || (activePlanIndex !== -1 && planIndex === activePlanIndex);
+                const isThisPlanExpired = isCurrentActive && isExpired;
+                const isBeforePlan = activePlanIndex !== -1 && !isExpired && planIndex !== -1 && planIndex < activePlanIndex;
+                const cleanSubtext = (plan.subtext || "")
+                  .replace(/\s*\(Locked\)/gi, "")
+                  .replace(/Current plan is higher/gi, plan.id === "free" ? "Forever free for individuals" : "one-time payment + Local taxes");
 
-                  <div className="card-inner">
-                    <h2 className="plan-name">{plan.name}</h2>
-                    <p className="plan-subtext">{plan.subtext}</p>
+                return (
+                  <div
+                    key={plan.id}
+                    className={`sub-card ${plan.popular ? "is-popular" : ""} card-${plan.id}`}
+                    style={{
+                      "--card-delay": `${(index + 1) * 80}ms`,
+                    }}
+                  >
+                    {plan.popular && (
+                      <div className="popular-banner">⚡ MOST POPULAR</div>
+                    )}
 
-                    <div className="plan-price-row">
-                      {plan.popular && plan.originalPrice && billing === "yearly" && (
-                        <span className="price-strike">{plan.originalPrice}</span>
-                      )}
-                      <span className="price-main">
-                        {billing === "yearly" ? plan.yearlyPrice : plan.monthlyPrice}
-                      </span>
-                      <span className="price-interval">/ month</span>
+                    <div className="card-inner">
+                      <div style={{ minHeight: "116px" }}>
+                        <h2 className="plan-name">{plan.name}</h2>
+                        <p className="plan-subtext" style={{ minHeight: "28px", margin: "0 0 12px" }}>{cleanSubtext}</p>
+
+                        <div className="plan-price-row" style={{ minHeight: "36px", marginBottom: "14px" }}>
+                          {plan.popular && plan.originalPrice && billing === "yearly" && (
+                            <span className="price-strike">{plan.originalPrice}</span>
+                          )}
+                          <span className="price-main">
+                            {billing === "yearly" ? plan.yearlyPrice : plan.monthlyPrice}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={isBeforePlan}
+                        className={`plan-cta ${isCurrentActive && !isThisPlanExpired ? "cta-see-leads" : `cta-${plan.id}`}`}
+                        style={{
+                          backgroundColor: isBeforePlan ? "#9ca3af" : "#dc2626",
+                          background: isBeforePlan ? "#9ca3af" : "#dc2626",
+                          color: "#ffffff",
+                          boxShadow: isBeforePlan ? "none" : "0 4px 14px rgba(220, 38, 38, 0.45)",
+                          cursor: isBeforePlan ? "not-allowed" : "pointer",
+                          opacity: isBeforePlan ? 0.6 : 1,
+                          fontWeight: 700,
+                          border: "none",
+                          borderRadius: "8px",
+                          width: "100%",
+                          padding: "10px 14px",
+                          fontSize: "13px",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          marginBottom: "18px",
+                          transition: "all 0.25s ease",
+                        }}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (isBeforePlan) return;
+                          if (isCurrentActive && !isThisPlanExpired) {
+                            router.push("/mechanic-leads");
+                            return;
+                          }
+                          handleSelectPlan(plan);
+                        }}
+                      >
+                        {isCurrentActive && !isThisPlanExpired
+                          ? "See Leads"
+                          : isThisPlanExpired
+                          ? "Renew Plan"
+                          : (plan.id === "free" ? "Get started" : "Buy now")}
+                      </button>
+
+                      {(() => {
+                        const leadsCount = plan.leadLimit !== undefined && plan.leadLimit !== null
+                          ? plan.leadLimit
+                          : (plan.id === "pro" ? 9 : plan.id === "starter" ? 7 : plan.id === "basic" ? 5 : 3);
+                        return (
+                          <ul className="plan-features">
+                            <li>
+                              <span className="check-icon">✓</span>
+                              <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
+                                <strong style={{ fontSize: "15px", fontWeight: "700", marginRight: "3px" }}>{leadsCount}</strong> Leads per month
+                              </span>
+                            </li>
+                            {(plan.features || [])
+                              .filter((feat) => !/Exclusive Customer Leads/i.test(feat) && !/Leads/i.test(feat))
+                              .map((feat, i) => (
+                                <li key={i}>
+                                  <span className="check-icon">✓</span>
+                                  <span>{feat}</span>
+                                </li>
+                              ))}
+                          </ul>
+                        );
+                      })()}
                     </div>
-
-                    <button
-                      type="button"
-                      className={`plan-cta cta-${plan.id}`}
-                      onClick={() => handleSelectPlan(plan)}
-                    >
-                      {plan.buttonText || "Buy now"}
-                    </button>
-
-                    <ul className="plan-features">
-                      {(plan.features || []).map((feat, i) => (
-                        <li key={i}>
-                          <span className="check-icon">✓</span>
-                          {feat}
-                        </li>
-                      ))}
-                    </ul>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -353,41 +477,9 @@ export default function SubscriptionPage() {
               <div className="order-summary">
                 <span>Selected: <strong>{selectedPlan.name} ({billing})</strong></span>
                 <span className="summary-price">
-                  {billing === "yearly" ? selectedPlan.yearlyPrice : selectedPlan.monthlyPrice}
+                  {(billing === "yearly" ? selectedPlan.yearlyPrice : selectedPlan.monthlyPrice || "").replace('$', '₹')}
                 </span>
               </div>
-
-              {/* Show message using words if technician already applied for a plan */}
-              {existingRequest && (
-                <div
-                  style={{
-                    backgroundColor: "rgba(245, 158, 11, 0.1)",
-                    border: "1px solid rgba(245, 158, 11, 0.35)",
-                    borderRadius: "10px",
-                    padding: "10px 14px",
-                    marginBottom: "14px",
-                    fontSize: "13px",
-                    lineHeight: "1.5",
-                    textAlign: "left",
-                  }}
-                >
-                  <div style={{ fontWeight: "700", color: "#d97706", marginBottom: "4px" }}>
-                    ⚠️ Already Applied Plan:
-                  </div>
-                  <div style={{ color: "var(--text-primary)" }}>
-                    You have already applied for the <strong>{(existingRequest.plan || "").toUpperCase()} Plan</strong>
-                    {existingRequest.amount ? ` (${existingRequest.amount} / ${existingRequest.billing || "yearly"})` : ""}.
-                  </div>
-                  <div style={{ marginTop: "3px", color: "var(--text-primary)" }}>
-                    Status: <strong style={{ color: existingRequest.status === "Active" ? "#059669" : "#d97706" }}>{existingRequest.status}</strong>
-                  </div>
-                  {existingRequest.plan?.toLowerCase() !== selectedPlan.id.toLowerCase() && (
-                    <div style={{ marginTop: "6px", fontSize: "12px", color: "var(--text-muted)" }}>
-                      Submitting below will update your subscription request to the <strong>{selectedPlan.name} Plan ({billing})</strong>.
-                    </div>
-                  )}
-                </div>
-              )}
 
               {requestStatus === "idle" && (
                 <form className="request-form" onSubmit={handleSendRequest}>
@@ -417,11 +509,7 @@ export default function SubscriptionPage() {
                     className="pay-now-btn cursor-pointer"
                     disabled={isSendingRequest}
                   >
-                    {isSendingRequest
-                      ? "Sending Request..."
-                      : existingRequest && existingRequest.plan?.toLowerCase() !== selectedPlan.id.toLowerCase()
-                      ? `Update Request to ${selectedPlan.name}`
-                      : "Send Request"}
+                    {isSendingRequest ? "Sending Request..." : "Send Request"}
                   </button>
                 </form>
               )}
@@ -432,10 +520,7 @@ export default function SubscriptionPage() {
                     ● Pending Admin Approval
                   </span>
                   <p className="request-pending-text">
-                    Your subscription request for <strong>{selectedPlan.name} Plan</strong> has been submitted to Admin.
-                  </p>
-                  <p className="text-xs text-slate-400 m-0">
-                    Once Admin clicks <strong>Approve</strong> in the Admin Panel under <strong>Subscribed Shops</strong>, your plan will activate instantly.
+                    Your request sent to admin, wait for admin approval
                   </p>
                 </div>
               )}
@@ -447,8 +532,8 @@ export default function SubscriptionPage() {
 
         {/* STEP 3: SUCCESS TRANSFER DONE SCREEN (Backdrop Blur Modal) */}
         {step === "success" && selectedPlan && (
-          <div className="modal-backdrop-blur animate-down" style={{ "--delay": "60ms" }} key="success">
-            <div className="success-card">
+          <div className="modal-backdrop-blur animate-down" style={{ "--delay": "60ms" }} key="success" onClick={resetFlow}>
+            <div className="success-card" onClick={(e) => e.stopPropagation()}>
               <div className="success-icon-wrapper">
                 <span className="success-check">✓</span>
               </div>
@@ -458,6 +543,22 @@ export default function SubscriptionPage() {
               </p>
 
               <div className="receipt-box">
+                <div className="receipt-row">
+                  <span>Selected Plan</span>
+                  <strong style={{ textTransform: "capitalize" }}>{selectedPlan.name} Plan</strong>
+                </div>
+                <div className="receipt-row">
+                  <span>Leads Count (Quota)</span>
+                  <strong style={{ color: "#ef4444" }}>
+                    {myPlan.limit || existingRequest?.leadLimit || (selectedPlan.id === "basic" ? 5 : selectedPlan.id === "starter" ? 7 : selectedPlan.id === "pro" ? 9 : 3)} Customer Leads
+                  </strong>
+                </div>
+                <div className="receipt-row">
+                  <span>Expire Date</span>
+                  <strong style={{ color: "#d97706" }}>
+                    {myPlan.expiry || existingRequest?.expiry || (selectedPlan.id === "free" ? "Forever" : "1 Year")}
+                  </strong>
+                </div>
                 <div className="receipt-row">
                   <span>Amount Paid</span>
                   <strong>{billing === "yearly" ? selectedPlan.yearlyPrice : selectedPlan.monthlyPrice}</strong>
@@ -475,9 +576,20 @@ export default function SubscriptionPage() {
               <button
                 type="button"
                 className="return-home-btn cursor-pointer"
-                onClick={() => router.push('/mechanic-leads')}
+                onClick={() => {
+                  resetFlow();
+                  router.push('/mechanic-leads');
+                }}
               >
                 See the details
+              </button>
+
+              <button
+                type="button"
+                className="back-btn cursor-pointer mt-3"
+                onClick={resetFlow}
+              >
+                ← Back to plans
               </button>
             </div>
           </div>

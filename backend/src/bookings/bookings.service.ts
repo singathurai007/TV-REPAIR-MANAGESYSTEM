@@ -1,9 +1,19 @@
 import { Injectable, BadRequestException, NotFoundException } from '@nestjs/common';
 import { promises as fs } from 'fs';
+import fsSync from 'fs';
 import path from 'path';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-const ALLOCATIONS_FILE = path.join(process.cwd(), 'data', 'lead-allocations.json');
+const resolveDataFile = (fileName: string) => {
+  const pBackend = path.join(process.cwd(), 'backend', 'data', fileName);
+  if (fsSync.existsSync(pBackend)) return pBackend;
+  const pData = path.join(process.cwd(), 'data', fileName);
+  if (fsSync.existsSync(pData)) return pData;
+  return pBackend;
+};
+
+const ALLOCATIONS_FILE = resolveDataFile('lead-allocations.json');
+const STATUS_FILE = resolveDataFile('lead-status.json');
 
 async function readAllocations(): Promise<Record<string, number[]>> {
   try {
@@ -25,6 +35,41 @@ async function writeAllocations(allocations: Record<string, number[]>): Promise<
   }
 }
 
+async function readLeadStatuses(): Promise<Record<string, string>> {
+  const targets = [
+    path.join(process.cwd(), 'backend', 'data', 'lead-status.json'),
+    path.join(process.cwd(), 'data', 'lead-status.json'),
+  ];
+  for (const t of targets) {
+    try {
+      if (fsSync.existsSync(t)) {
+        const raw = await fs.readFile(t, 'utf8');
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {
+      // fallback
+    }
+  }
+  return {};
+}
+
+async function writeLeadStatuses(statuses: Record<string, string>): Promise<void> {
+  const jsonContent = JSON.stringify(statuses, null, 2);
+  const targets = [
+    path.join(process.cwd(), 'backend', 'data', 'lead-status.json'),
+    path.join(process.cwd(), 'data', 'lead-status.json'),
+  ];
+  for (const t of targets) {
+    try {
+      await fs.mkdir(path.dirname(t), { recursive: true });
+      await fs.writeFile(t, jsonContent, 'utf8');
+    } catch (err) {
+      console.error(`Failed to write lead statuses to ${t}:`, err);
+    }
+  }
+}
+
 function formatAgo(date: Date): string {
     const diffMs = Date.now() - new Date(date).getTime();
     const diffSec = Math.floor(diffMs / 1000);
@@ -38,16 +83,66 @@ function formatAgo(date: Date): string {
     return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function formatBooking(b: any, shops?: any[]) {
+function formatBooking(b: any, shops?: any[], statusMap?: Record<string, string>, allocations?: Record<string, number[]>) {
     const d = b.createdAt ? new Date(b.createdAt) : new Date();
     const prefDate = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     const prefTime = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
-    // Try to match an approved shop for this area
-    const matchedShop = shops?.find((s) =>
-        Array.isArray(s.serviceAreas) &&
-        s.serviceAreas.some((area: string) => area.toLowerCase() === (b.area || '').toLowerCase()),
-    );
+    // 1. Try to find the specific allocated shop from lead-allocations.json
+    let matchedShop: any = null;
+    if (allocations && Array.isArray(shops)) {
+        for (const [shopKey, leadIds] of Object.entries(allocations)) {
+            if (Array.isArray(leadIds) && leadIds.includes(b.id)) {
+                const sId = shopKey.startsWith('shop-') ? parseInt(shopKey.replace('shop-', ''), 10) : null;
+                matchedShop = shops.find((s) => (sId !== null && s.id === sId) || (s.user?.email && s.user.email.toLowerCase() === shopKey.toLowerCase()));
+                if (matchedShop) break;
+            }
+        }
+    }
+
+    // 2. Fallback: match an approved shop for this area
+    if (!matchedShop && Array.isArray(shops)) {
+        matchedShop = shops.find((s) =>
+            Array.isArray(s.serviceAreas) &&
+            s.serviceAreas.some((area: string) => area.toLowerCase().trim() === (b.area || '').toLowerCase().trim()),
+        );
+    }
+
+    const bIdStr = String(b.id);
+    let resolvedStatus = statusMap?.[bIdStr] || b.status;
+    if (!resolvedStatus) {
+        if (matchedShop?.isApproved) {
+            resolvedStatus = 'Booked';
+        } else if (matchedShop) {
+            resolvedStatus = 'Viewed';
+        } else {
+            resolvedStatus = 'New';
+        }
+    }
+
+    const services = Array.isArray(matchedShop?.repairServices) && matchedShop.repairServices.length > 0
+        ? matchedShop.repairServices
+        : (Array.isArray(matchedShop?.supportedIssues) && matchedShop.supportedIssues.length > 0
+            ? matchedShop.supportedIssues
+            : ['LED TV Repair', 'LCD TV Repair', 'Smart TV Repair', 'Display Replacement']);
+
+    const location = Array.isArray(matchedShop?.serviceAreas) && matchedShop.serviceAreas.length > 0
+        ? matchedShop.serviceAreas.join(', ')
+        : (b.area ? `${b.area}, Coimbatore` : 'Gandhipuram, Coimbatore');
+
+    const shopObj = matchedShop ? {
+        id: `s${matchedShop.id}`,
+        name: matchedShop.shopName || 'TV Service Center',
+        owner: matchedShop.ownerName || 'Shop Owner',
+        phone: matchedShop.shopContactNumber || '—',
+        location,
+        verified: Boolean(matchedShop.isApproved),
+        rating: 4.8,
+        reviews: 240,
+        dist: [70, 18, 7, 3, 2],
+        image: '/smart-tv.jpg',
+        services,
+    } : null;
 
     return {
         id: b.id,
@@ -60,18 +155,19 @@ function formatBooking(b: any, shops?: any[]) {
         serviceType: b.serviceType,
         service: b.serviceType,
         issue: b.issue || '',
-        status: b.status || 'New',
+        status: resolvedStatus,
         createdAt: b.createdAt,
         ago: formatAgo(d),
         prefDate,
         prefTime,
         shopId: matchedShop ? `s${matchedShop.id}` : null,
+        shop: shopObj,
         shopName: matchedShop?.shopName || 'No Shop Assigned',
         shopPhone: matchedShop?.shopContactNumber || '—',
         shopOwner: matchedShop?.ownerName || '—',
-        shopLocation: matchedShop?.serviceAreas?.join(', ') || b.area || 'Coimbatore',
-        shopServices: matchedShop?.repairServices || [b.serviceType || 'TV Repair'],
-        shopVerified: matchedShop?.isApproved || false,
+        shopLocation: location,
+        shopServices: services,
+        shopVerified: Boolean(matchedShop?.isApproved),
     };
 }
 
@@ -111,10 +207,11 @@ export class BookingsService {
                     issue: data.issue || null,
                 },
             });
-            const approvedShops = await this.prisma.shopProfile.findMany({
-                where: { isApproved: true },
-            }).catch(() => []);
-            return formatBooking(updated, approvedShops);
+            const [approvedShops, statusMap] = await Promise.all([
+                this.prisma.shopProfile.findMany({ where: { isApproved: true } }).catch(() => []),
+                readLeadStatuses(),
+            ]);
+            return formatBooking(updated, approvedShops, statusMap);
         }
 
         const created = await this.prisma.booking.create({
@@ -128,11 +225,49 @@ export class BookingsService {
             },
         });
 
-        const approvedShops = await this.prisma.shopProfile.findMany({
-            where: { isApproved: true },
-        }).catch(() => []);
+        const [approvedShops, statusMap] = await Promise.all([
+            this.prisma.shopProfile.findMany({ where: { isApproved: true } }).catch(() => []),
+            readLeadStatuses(),
+        ]);
+        statusMap[String(created.id)] = 'New';
+        await writeLeadStatuses(statusMap);
 
-        return formatBooking(created, approvedShops);
+        return formatBooking(created, approvedShops, statusMap);
+    }
+
+    async updateLeadStatus(id: number, status: string) {
+        const cleanStatus = (status || '').trim();
+        const validStatuses = ['New', 'Viewed', 'Booked', 'Contacted', 'Success', 'Pending', 'Resolved'];
+        const matched = validStatuses.find((s) => s.toLowerCase() === cleanStatus.toLowerCase()) || cleanStatus;
+
+        const statuses = await readLeadStatuses();
+        const bIdStr = String(id);
+        const current = (statuses[bIdStr] || '').trim().toLowerCase();
+
+        // Strict Rule: Once a lead status is set to "Success" (or "Resolved"), it can NEVER be changed!
+        if (current === 'success' || current === 'resolved' || current === 'completed') {
+            const booking = await this.findOne(id);
+            return {
+                success: true,
+                id,
+                status: statuses[bIdStr] || 'Success',
+                isLocked: true,
+                message: 'Lead is already marked as Success and cannot be changed.',
+                booking,
+            };
+        }
+
+        const finalStatus = matched.toLowerCase() === 'success' ? 'Success' : matched;
+        statuses[bIdStr] = finalStatus;
+        await writeLeadStatuses(statuses);
+
+        const booking = await this.findOne(id);
+        return {
+            success: true,
+            id,
+            status: finalStatus,
+            booking,
+        };
     }
 
     async findOne(id: number) {
@@ -141,11 +276,12 @@ export class BookingsService {
         });
         if (!booking) return null;
 
-        const approvedShops = await this.prisma.shopProfile.findMany({
-            where: { isApproved: true },
-        }).catch(() => []);
+        const [approvedShops, statusMap] = await Promise.all([
+            this.prisma.shopProfile.findMany({ where: { isApproved: true } }).catch(() => []),
+            readLeadStatuses(),
+        ]);
 
-        return formatBooking(booking, approvedShops);
+        return formatBooking(booking, approvedShops, statusMap);
     }
 
     async getAllBookings(filterArea?: string) {
@@ -163,9 +299,11 @@ export class BookingsService {
             });
         }
 
-        const approvedShops = await this.prisma.shopProfile.findMany({
-            where: { isApproved: true },
-        }).catch(() => []);
+        const [allShops, statusMap, allocations] = await Promise.all([
+            this.prisma.shopProfile.findMany({ include: { user: true } }).catch(() => []),
+            readLeadStatuses(),
+            readAllocations(),
+        ]);
 
         // Deduplicate bookings by phone number so repeat inquiries only show the latest lead
         const seenPhones = new Set<string>();
@@ -179,20 +317,43 @@ export class BookingsService {
             }
         }
 
-        return uniqueBookings.map((b) => formatBooking(b, approvedShops));
+        return uniqueBookings.map((b) => formatBooking(b, allShops, statusMap, allocations));
     }
 
     async getShopOwnerLeads(criteria: { userId?: number; email?: string }) {
         let user: any = null;
+        let isStaffUser = false;
+        let staffInfo: any = null;
+
+        let lookupEmail = criteria.email ? criteria.email.trim().toLowerCase() : null;
+
+        if (lookupEmail) {
+            try {
+                const tPath = resolveDataFile('tenant-users.json');
+                if (fsSync.existsSync(tPath)) {
+                    const raw = fsSync.readFileSync(tPath, 'utf8');
+                    const list = JSON.parse(raw);
+                    if (Array.isArray(list)) {
+                        staffInfo = list.find((u: any) => (u.email || '').toLowerCase() === lookupEmail) || null;
+                        if (staffInfo && staffInfo.shopOwnerEmail) {
+                            isStaffUser = true;
+                            lookupEmail = staffInfo.shopOwnerEmail.toLowerCase();
+                        }
+                    }
+                }
+            } catch {
+                // fallback
+            }
+        }
 
         if (criteria.userId) {
             user = await this.prisma.user.findUnique({
                 where: { id: criteria.userId },
                 include: { shopProfile: true },
             });
-        } else if (criteria.email) {
+        } else if (lookupEmail) {
             user = await this.prisma.user.findUnique({
-                where: { email: criteria.email.trim().toLowerCase() },
+                where: { email: lookupEmail },
                 include: { shopProfile: true },
             });
         }
@@ -267,7 +428,7 @@ export class BookingsService {
         // Fallback check in subscription-requests.json for active approved subscription
         if (!activeSub && user.email) {
           try {
-            const reqPath = path.join(process.cwd(), 'data', 'subscription-requests.json');
+            const reqPath = resolveDataFile('subscription-requests.json');
             const data = await fs.readFile(reqPath, 'utf8');
             const reqs = JSON.parse(data);
             if (Array.isArray(reqs)) {
@@ -277,26 +438,41 @@ export class BookingsService {
                   (r.status || '').toLowerCase() === 'active',
               );
               if (activeReq) {
-                const planLimits: Record<string, number> = { free: 3, basic: 5, starter: 7, pro: 9 };
-                const planName = activeReq.plan || 'Free';
-                const leadLimit = planLimits[planName.toLowerCase()] || 3;
-                activeSub = {
-                  id: 0,
-                  userId: user.id,
-                  planId: 0,
-                  status: 'ACTIVE',
-                  startDate: new Date(activeReq.approvedAt || activeReq.createdAt || Date.now()),
-                  endDate: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
-                  plan: {
+                const exp = activeReq.expiry;
+                const isExpired = (() => {
+                  if (!exp || exp === '-' || exp.toLowerCase() === 'forever') return false;
+                  const d = new Date(exp);
+                  if (isNaN(d.getTime())) return false;
+                  if (!exp.includes(':')) {
+                    d.setHours(23, 59, 59, 999);
+                  }
+                  return d.getTime() < Date.now();
+                })();
+
+                if (!isExpired) {
+                  const planLimits: Record<string, number> = { free: 3, basic: 5, starter: 7, pro: 9 };
+                  const planName = activeReq.plan || 'Free';
+                  const leadLimit = activeReq.leadLimit !== undefined && activeReq.leadLimit !== null
+                    ? Number(activeReq.leadLimit)
+                    : (planLimits[planName.toLowerCase()] || 3);
+                  activeSub = {
                     id: 0,
-                    name: planName.toUpperCase(),
-                    priceInRupees: planName.toLowerCase() === 'free' ? 0 : 999,
-                    durationDays: 365,
-                    maxAreas: 10,
-                    leadLimit,
-                    isActive: true,
-                  },
-                } as any;
+                    userId: user.id,
+                    planId: 0,
+                    status: 'ACTIVE',
+                    startDate: new Date(activeReq.approvedAt || activeReq.createdAt || Date.now()),
+                    endDate: exp && exp.toLowerCase() !== 'forever' && !isNaN(Date.parse(exp)) ? new Date(exp) : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+                    plan: {
+                      id: 0,
+                      name: planName.toUpperCase(),
+                      priceInRupees: planName.toLowerCase() === 'free' ? 0 : 999,
+                      durationDays: 30,
+                      maxAreas: 10,
+                      leadLimit,
+                      isActive: true,
+                    },
+                  } as any;
+                }
               }
             }
           } catch {
@@ -431,11 +607,19 @@ export class BookingsService {
 
         // 6. Determine plan lead limit: Free 3, Basic 5, Starter 7, Pro 9
         const planName = (activeSub?.plan?.name || 'free').toLowerCase();
+        const planLimits: Record<string, number> = { free: 3, basic: 5, starter: 7, pro: 9 };
         let planLimit = 3;
-        if (planName.includes('basic')) planLimit = 5;
-        else if (planName.includes('starter')) planLimit = 7;
-        else if (planName.includes('pro')) planLimit = 9;
-        else if (activeSub?.plan?.leadLimit) planLimit = activeSub.plan.leadLimit;
+        if (activeSub?.plan?.leadLimit !== undefined && activeSub?.plan?.leadLimit !== null && !isNaN(Number(activeSub.plan.leadLimit))) {
+          planLimit = Number(activeSub.plan.leadLimit);
+        } else if (planName.includes('basic')) {
+          planLimit = 5;
+        } else if (planName.includes('starter')) {
+          planLimit = 7;
+        } else if (planName.includes('pro')) {
+          planLimit = 9;
+        } else {
+          planLimit = planLimits[planName] || 3;
+        }
 
         // 7. Exclusive lead allocation: 1 Lead = 1 Shop
         // If a lead is assigned to one shop, NO OTHER SHOP can see it
@@ -451,7 +635,29 @@ export class BookingsService {
         }
 
         // Exclude all leads allocated to other shops
-        const availableForMe = uniqueLeads.filter((b) => !otherAllocatedIds.has(Number(b.id)));
+        // 1. Leads strictly matching this shop's service areas
+        const areaMatchedAvailable = uniqueLeads.filter((b) => !otherAllocatedIds.has(Number(b.id)));
+
+        // 2. Fetch all other platform bookings deduplicated by phone
+        const allPlatformBookings = await this.prisma.booking.findMany({
+          orderBy: { createdAt: 'desc' },
+        });
+        const seenAllPhones = new Set<string>();
+        const uniqueAllBookings: any[] = [];
+        for (const b of allPlatformBookings) {
+          const cleanPhone = (b.phone || '').replace(/\D/g, '');
+          const key = cleanPhone || `lead-${b.id}`;
+          if (!seenAllPhones.has(key)) {
+            seenAllPhones.add(key);
+            uniqueAllBookings.push(b);
+          }
+        }
+        const otherAvailable = uniqueAllBookings.filter(
+          (b) => !otherAllocatedIds.has(Number(b.id)) && !areaMatchedAvailable.some((m) => Number(m.id) === Number(b.id))
+        );
+
+        // Combined available pool: area-matched leads first, followed by all platform bookings
+        const availableForMe = [...areaMatchedAvailable, ...otherAvailable];
 
         // Current shop's existing allocated lead IDs (keep only matching valid ones)
         const availableIdSet = new Set(availableForMe.map((b) => Number(b.id)));
@@ -477,7 +683,8 @@ export class BookingsService {
         const myUnallocatedLeads = availableForMe.filter((b) => !myAllocatedIds.has(Number(b.id)));
         const shopLeads = [...myAllocatedLeads, ...myUnallocatedLeads];
 
-        const formattedLeads = shopLeads.map((b) => formatBooking(b, [shopProfile]));
+        const statusMap = await readLeadStatuses();
+        const formattedLeads = shopLeads.map((b) => formatBooking(b, [shopProfile], statusMap));
 
         const msRemaining = activeSub ? new Date(activeSub.endDate).getTime() - Date.now() : 0;
         const daysRemaining = activeSub ? Math.max(1, Math.ceil(msRemaining / (24 * 60 * 60 * 1000))) : 30;
@@ -487,6 +694,11 @@ export class BookingsService {
           hasActiveSubscription: true,
           status: 'APPROVED',
           shopName: shopProfile.shopName,
+          ...(isStaffUser ? {
+            isStaffUser: true,
+            staffName: staffInfo?.name,
+            parentShopEmail: staffInfo?.shopOwnerEmail,
+          } : {}),
           subscription: {
             planName: activeSub.plan?.name || 'Free',
             price: activeSub.plan?.priceInRupees || 0,

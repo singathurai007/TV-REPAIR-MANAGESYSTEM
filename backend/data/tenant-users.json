@@ -1,0 +1,38 @@
+[
+  {
+    "id": "TU-1795599831453",
+    "name": "singathurai G8 CC-CLOUD COMPUTING",
+    "email": "durai@gmail.com",
+    "phone": "8778872343",
+    "passwordHash": "$2b$10$8unqd9vZeK5FQgXB5sQ9Fuc7Mup8goTqKTQtfBoSPEOBs7wDG5lvO",
+    "shopOwnerEmail": "chellamuthumalarvizhi@gmail.com",
+    "shopId": "s18",
+    "shopName": "singam",
+    "role": "TENANT_STAFF",
+    "createdAt": "2026-11-25T09:43:51.453Z"
+  },
+  {
+    "id": "TU-1795696196022",
+    "name": "singathurai",
+    "email": "thurai@gmail.com",
+    "phone": "8778872343",
+    "passwordHash": "$2b$10$R6XpoKaFxqA6QHQIq7dXGeZUtWrDwOash/cZbkTsPdXKyeZzmd9be",
+    "shopOwnerEmail": "cmsingathurai@gmail.com",
+    "shopId": "s14",
+    "shopName": "cmsingathurai TV Service",
+    "role": "TENANT_STAFF",
+    "createdAt": "2026-11-26T12:29:56.022Z"
+  },
+  {
+    "id": "TU-1795761399392",
+    "name": "singathurai G8 CC-CLOUD COMPUTING",
+    "email": "sam@gmail.com",
+    "phone": "8778872343",
+    "passwordHash": "$2b$10$pTar/6yryahezWnkJA9KmurtH1zmxXgRa6FLlhMcK5nOc3HD181By",
+    "shopOwnerEmail": "chellamuthumalarvizhi@gmail.com",
+    "shopId": "s18",
+    "shopName": "singam",
+    "role": "TENANT_STAFF",
+    "createdAt": "2026-11-27T06:36:39.392Z"
+  }
+]
